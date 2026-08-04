@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.local
+*.local
+
+# Next.js
+apps/api/.next/
+apps/api/.next-dev/
+
+# Vite
+apps/web/dist/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,20 @@
+{
+  "name": "doggo-life-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api -c \"#B07A54,#8B5E3C\" \"npm run dev:web\" \"npm run dev:api\"",
+    "dev:web": "npm -w apps/web run dev",
+    "dev:api": "npm -w apps/api run dev",
+    "build:web": "npm -w apps/web run build",
+    "build:api": "npm -w apps/api run build",
+    "lint:web": "npm -w apps/web run lint",
+    "lint:api": "npm -w apps/api run lint"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
+
