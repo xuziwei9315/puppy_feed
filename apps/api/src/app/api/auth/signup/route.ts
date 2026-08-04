@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { supabaseAdmin } from '../../../lib/supabaseAdmin'
+import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin'
 
 function accountToEmail(account: string) {
   const trimmed = account.trim().toLowerCase()
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     const { account, password } = parsed.data
     const email = accountToEmail(account)
 
-    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+    const { data, error } = await getSupabaseAdmin().auth.admin.createUser({
       email,
       password,
       email_confirm: true,

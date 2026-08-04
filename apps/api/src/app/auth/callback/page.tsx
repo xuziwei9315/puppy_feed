@@ -1,4 +1,4 @@
-import { AuthRedirectBridge } from '../../components/AuthRedirectBridge'
+import { AuthRedirectBridge } from '../../../components/AuthRedirectBridge'
 
 export default function AuthCallbackPage() {
   return (
