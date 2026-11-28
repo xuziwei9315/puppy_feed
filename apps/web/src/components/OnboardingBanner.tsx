@@ -4,6 +4,8 @@ import { dismissOnboarding, loadOnboarding, onboardingProgress } from '../lib/on
 
 type Props = {
   hasDog: boolean
+  hasWalk?: boolean
+  hasHealth?: boolean
 }
 
 const STEP_LINKS: Record<string, { to: string; label: string }> = {
@@ -11,11 +13,11 @@ const STEP_LINKS: Record<string, { to: string; label: string }> = {
   health: { to: '/health', label: '去記錄健康' }
 }
 
-export default function OnboardingBanner({ hasDog }: Props) {
+export default function OnboardingBanner({ hasDog, hasWalk, hasHealth }: Props) {
   const [state, setState] = useState(loadOnboarding)
   if (state.dismissed) return null
 
-  const { steps, done, total } = onboardingProgress(state, hasDog)
+  const { steps, done, total } = onboardingProgress(state, hasDog, { walk: hasWalk, health: hasHealth })
   if (done >= total) return null
 
   const next = steps.find((s) => !s.done)

@@ -226,7 +226,7 @@ export default function HealthPage() {
   return (
     <AppShell>
       <div className="card">
-        <h1 className="title">{dog ? `${dog.name} 的健康` : '健康'}</h1>
+        <h1 className="title">{dog ? `${dog.name}的健康` : '健康'}</h1>
         {dog ? (
           <DogSwitcher dogs={dogs} dogId={activeDogId} onChange={switchDog} />
         ) : loaded ? (

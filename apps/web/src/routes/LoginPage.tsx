@@ -90,7 +90,7 @@ export default function LoginPage() {
             {mode === 'login' ? '輸入帳號與密碼登入。' : '填寫帳號、密碼並通過驗證碼即可註冊，無需信箱驗證。'}
           </p>
           {fromInvite ? (
-            <div className="pill" style={{ marginTop: 8 }}>🐾 家人邀請你一起照顧狗狗，登入或註冊後就會加入</div>
+            <div className="pill pill-wrap" style={{ marginTop: 8 }}>🐾 家人邀請你一起照顧狗狗，登入或註冊後就能加入</div>
           ) : null}
 
           <div style={{ height: 10 }} />

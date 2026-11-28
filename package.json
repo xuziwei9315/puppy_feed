@@ -12,7 +12,8 @@
     "build:api": "npm -w apps/api run build",
     "lint:web": "npm -w apps/web run lint",
     "lint:api": "npm -w apps/api run lint",
-    "test:db": "node supabase/tests/rls.test.mjs"
+    "test:db": "node supabase/tests/rls.test.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.2.17",

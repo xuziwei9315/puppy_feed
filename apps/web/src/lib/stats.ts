@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { POOP_CONDITION_LABELS } from './health'
+import { POOP_CONDITION_LABELS, toLocalDateString } from './health'
 import { routeDistanceMeters } from './walks'
 import type { PoopCondition, RoutePoint } from '../types/database'
 
@@ -82,7 +82,8 @@ export async function fetchMonthlyVetCount(dogId: string) {
     .from('vet_visits')
     .select('*', { count: 'exact', head: true })
     .eq('dog_id', dogId)
-    .gte('visit_date', start.toISOString().slice(0, 10))
+    // 本地日期；用 toISOString 在台灣會變成上個月最後一天
+    .gte('visit_date', toLocalDateString(start))
 
   return count ?? 0
 }

@@ -25,11 +25,10 @@ export async function signInWithPassword(account: string, password: string) {
       (result.data.user.user_metadata?.username as string | undefined)?.trim() ||
       account.trim() ||
       email.replace('@doggo.local', '')
-    await supabase.from('profiles').upsert({
-      id: result.data.user.id,
-      display_name: username,
-      updated_at: new Date().toISOString()
-    })
+    // 只在還沒有 profile 時建立；不能覆寫使用者自己改過的顯示名稱
+    await supabase
+      .from('profiles')
+      .upsert({ id: result.data.user.id, display_name: username }, { onConflict: 'id', ignoreDuplicates: true })
   }
   return result
 }
@@ -48,11 +47,9 @@ export async function signUpWithPassword(account: string, password: string) {
   }
 
   if (result.data.user) {
-    await supabase.from('profiles').upsert({
-      id: result.data.user.id,
-      display_name: username,
-      updated_at: new Date().toISOString()
-    })
+    await supabase
+      .from('profiles')
+      .upsert({ id: result.data.user.id, display_name: username }, { onConflict: 'id', ignoreDuplicates: true })
   }
 
   return result

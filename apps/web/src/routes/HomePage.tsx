@@ -25,6 +25,7 @@ import { fetchMonthlyVetCount, fetchWeeklyPottyStats, fetchWeeklyWalkStats } fro
 import { useFamilyDog } from '../lib/useFamilyDog'
 import {
   createManualWalk,
+  deleteWalk,
   endWalk,
   fetchActiveWalk,
   fetchFamilyOngoingWalks,
@@ -71,9 +72,18 @@ export default function HomePage() {
   const walking = activeWalkId !== null
   const dogName = dog?.name ?? ''
 
+  const [gpsOn, setGpsOn] = useState(false)
+
   const startGpsWatch = useCallback(() => {
     clearWatch(watchIdRef.current)
     watchIdRef.current = watchRoute((point) => routePointsRef.current.push(point))
+    setGpsOn(watchIdRef.current !== null)
+  }, [])
+
+  const stopGpsWatch = useCallback(() => {
+    clearWatch(watchIdRef.current)
+    watchIdRef.current = null
+    setGpsOn(false)
   }, [])
 
   const loadFeeds = useCallback(async (id: string) => {
@@ -114,11 +124,10 @@ export default function HomePage() {
         setActiveWalkId(null)
         setStartedAt(null)
         routePointsRef.current = []
-        clearWatch(watchIdRef.current)
-        watchIdRef.current = null
+        stopGpsWatch()
       }
     },
-    [startGpsWatch]
+    [startGpsWatch, stopGpsWatch]
   )
 
   // 換狗（或第一次載入）時才重新抓；改狀態、改資料不會重抓
@@ -206,10 +215,10 @@ export default function HomePage() {
       if (!confirm(`${who} 正在遛 ${dog.name}，你也要開始記錄嗎？`)) return
     }
     setBusy(true)
-    const allow = confirm('要開啟定位來記錄路線嗎？')
-    if (allow) {
-      const ok = await requestLocationPermission()
-      if (!ok) showToast('無法取得定位，仍會記錄時間')
+    let gps = false
+    if (confirm('要開啟定位來記錄路線嗎？')) {
+      gps = await requestLocationPermission()
+      if (!gps) showToast('無法取得定位，仍會記錄時間')
     }
     const { data, error } = await startWalk(dog.id)
     setBusy(false)
@@ -220,16 +229,19 @@ export default function HomePage() {
     setActiveWalkId(data.id)
     setStartedAt(new Date(data.started_at).getTime())
     routePointsRef.current = []
-    if (allow) startGpsWatch()
+    if (gps) startGpsWatch()
     showToast('開始遛狗')
   }
 
   async function onEndWalk() {
     if (!activeWalkId) return
+    const walkId = activeWalkId
+    const tooShort = startedAt !== null && Date.now() - startedAt < 60000
+    // 不到 1 分鐘多半是按錯，問一下要不要留
+    const keep = !tooShort || confirm('這次遛狗不到 1 分鐘，要保留這筆紀錄嗎？')
     setBusy(true)
-    clearWatch(watchIdRef.current)
-    watchIdRef.current = null
-    const { error } = await endWalk(activeWalkId, routePointsRef.current)
+    stopGpsWatch()
+    const { error } = keep ? await endWalk(walkId, routePointsRef.current) : await deleteWalk(walkId)
     setBusy(false)
     if (error) {
       showToast(error.message)
@@ -239,8 +251,12 @@ export default function HomePage() {
     setActiveWalkId(null)
     setStartedAt(null)
     routePointsRef.current = []
-    markOnboarding('triedWalk')
     if (dogId) loadExtras(dogId)
+    if (!keep) {
+      showToast('已取消這次遛狗')
+      return
+    }
+    markOnboarding('triedWalk')
     showToast(meters > 0 ? `遛狗結束，走了 ${formatDistance(meters)}` : '遛狗結束，已儲存紀錄')
   }
 
@@ -279,7 +295,7 @@ export default function HomePage() {
     if (!lastFeed || !dog) return true
     const mins = minutesSince(lastFeed.recorded_at)
     if (mins >= RECENT_FEED_MINUTES) return true
-    return confirm(`${nameOf(lastFeed.user_id)} ${formatAgo(lastFeed.recorded_at)}才餵過 ${dog.name}，確定要再記一筆嗎？`)
+    return confirm(`${nameOf(lastFeed.user_id)} ${formatAgo(lastFeed.recorded_at)}才餵過${dog.name}，確定要再記一筆嗎？`)
   }
 
   async function onQuickFeed() {
@@ -318,7 +334,13 @@ export default function HomePage() {
 
   return (
     <AppShell>
-      {loaded ? <OnboardingBanner hasDog={dogs.length > 0} /> : null}
+      {loaded && (!dog || (walkStats && pottyStats)) ? (
+        <OnboardingBanner
+          hasDog={dogs.length > 0}
+          hasWalk={(walkStats?.count ?? 0) > 0}
+          hasHealth={(pottyStats?.poop ?? 0) + (pottyStats?.pee ?? 0) > 0 || reminders.length > 0 || vetCount > 0}
+        />
+      ) : null}
 
       {!loaded ? null : !dog ? (
         <div className="card">
@@ -368,9 +390,15 @@ export default function HomePage() {
 
           {lastFeed ? (
             <Link to="/foods" className="food-preview" style={{ marginTop: 10 }}>
-              <span className="food-thumb">
-                {lastFeed.image_url ? <img src={lastFeed.image_url} alt={feedingTitle(lastFeed)} /> : '🍽️'}
-              </span>
+              {lastFeed.image_url ? (
+                <span className="food-thumb">
+                  <img src={lastFeed.image_url} alt={feedingTitle(lastFeed)} />
+                </span>
+              ) : (
+                <span className="food-thumb food-thumb-icon" aria-hidden>
+                  🍽️
+                </span>
+              )}
               <div style={{ flex: 1 }}>
                 <div className="food-label">{feedingTitle(lastFeed)}</div>
                 {lastFeed.recognition_detail ? <div className="muted">{lastFeed.recognition_detail}</div> : null}
@@ -450,10 +478,16 @@ export default function HomePage() {
           </div>
           {walking ? (
             <div className="muted" style={{ marginTop: 4 }}>
-              定位追蹤中 ・ {routePointsRef.current.length} 個點
-              {routeDistanceMeters(routePointsRef.current) > 0
-                ? ` ・ ${formatDistance(routeDistanceMeters(routePointsRef.current))}`
-                : ''}
+              {gpsOn ? (
+                <>
+                  定位追蹤中 ・ {routePointsRef.current.length} 個點
+                  {routeDistanceMeters(routePointsRef.current) > 0
+                    ? ` ・ ${formatDistance(routeDistanceMeters(routePointsRef.current))}`
+                    : ''}
+                </>
+              ) : (
+                '只記錄時間（未開啟定位）'
+              )}
             </div>
           ) : null}
           <div className="row" style={{ marginTop: 12 }}>

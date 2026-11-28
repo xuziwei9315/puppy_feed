@@ -852,7 +852,7 @@ a {
   border: 1px solid var(--border);
 }
 
-.walk-map svg {
+.walk-map > svg {
   width: 100%;
   height: 160px;
   display: block;
@@ -1076,4 +1076,26 @@ a {
   height: 220px;
   background: #eadbc8;
   z-index: 0;
+}
+
+.food-thumb-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: rgba(176, 122, 84, 0.1);
+}
+
+.food-preview {
+  align-items: center;
+}
+
+.pill-wrap {
+  white-space: normal;
+  line-height: 1.5;
+  border-radius: 14px;
+  padding: 8px 12px;
+  display: block;
 }

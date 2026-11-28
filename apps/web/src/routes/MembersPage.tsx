@@ -69,13 +69,13 @@ export default function MembersPage() {
 
   async function onLeave() {
     if (!dog) return
-    if (!confirm(`確定退出 ${dog.name} 的家庭？之後需要邀請碼才能重新加入。`)) return
+    if (!confirm(`確定退出${dog.name}的家庭？之後需要邀請碼才能重新加入。`)) return
     setBusy(true)
     const { error } = await leaveDog(dog.id)
     setBusy(false)
     if (error) showToast(error.message)
     else {
-      showToast(`已退出 ${dog.name} 的家庭`)
+      showToast(`已退出${dog.name}的家庭`)
       await reload()
       nav('/')
     }
@@ -117,7 +117,7 @@ export default function MembersPage() {
       {dog ? (
         <div className="card">
           <h2 className="title">邀請家人</h2>
-          <p className="muted">家人註冊後，在「更多 → 用邀請碼加入」輸入這組碼，就能一起記錄 {dog.name} 的生活。</p>
+          <p className="muted">家人註冊後，在「更多 → 用邀請碼加入」輸入這組碼，就能一起記錄{dog.name}的生活。</p>
           <div className="invite-code" aria-label="邀請碼">{inviteCode}</div>
           <div className="row">
             <button className="btn" onClick={onShare} disabled={busy}>分享邀請</button>
@@ -160,7 +160,7 @@ export default function MembersPage() {
       {dog && !isOwner ? (
         <div className="card danger-card">
           <h2 className="title">退出家庭</h2>
-          <p className="muted">退出後將看不到 {dog.name} 的紀錄，你之前記的紀錄會保留。</p>
+          <p className="muted">退出後將看不到{dog.name}的紀錄，你之前記的紀錄會保留。</p>
           <div style={{ height: 8 }} />
           <button className="btn danger-btn" onClick={onLeave} disabled={busy}>退出</button>
         </div>

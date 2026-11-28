@@ -35,7 +35,7 @@ export default function InsightsPage() {
     <AppShell>
       <div className="card">
         <div className="section-header">
-          <h1 className="title">{dog ? `${dog.name} 的趨勢回顧` : '趨勢回顧'}</h1>
+          <h1 className="title">{dog ? `${dog.name}的趨勢回顧` : '趨勢回顧'}</h1>
           <Link to="/" className="link-btn">回首頁</Link>
         </div>
         <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} />

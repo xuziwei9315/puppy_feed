@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type { DogGender, DogStatus, MemberRole } from '../types/database'
 import type { DogWithRole } from './primaryDog'
+import { parseLocalDate } from './health'
 import { compressImage, fileExtension, storageErrorMessage } from './image'
 export type { DogWithRole } from './primaryDog'
 
@@ -92,7 +93,7 @@ export async function uploadDogAvatar(dogId: string, original: File) {
 
 export function calcAge(birthDate: string | null) {
   if (!birthDate) return null
-  const b = new Date(birthDate)
+  const b = parseLocalDate(birthDate)
   if (Number.isNaN(b.getTime())) return null
   const now = new Date()
   let y = now.getFullYear() - b.getFullYear()

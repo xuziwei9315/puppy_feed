@@ -39,11 +39,16 @@ export function dismissOnboarding() {
   saveOnboarding(s)
 }
 
-export function onboardingProgress(state: OnboardingState, hasDog: boolean) {
+/** 家裡已經有紀錄（例如家人記過）也算完成，不只看這支手機有沒有操作過 */
+export function onboardingProgress(
+  state: OnboardingState,
+  hasDog: boolean,
+  familyHas: { walk?: boolean; health?: boolean } = {}
+) {
   const steps = [
     { id: 'dog', label: '建立狗狗，或用邀請碼加入家人', done: hasDog },
-    { id: 'walk', label: '記錄一次遛狗', done: state.triedWalk },
-    { id: 'health', label: '記錄健康資訊', done: state.triedHealth }
+    { id: 'walk', label: '記錄一次遛狗', done: state.triedWalk || !!familyHas.walk },
+    { id: 'health', label: '記錄健康資訊', done: state.triedHealth || !!familyHas.health }
   ]
   const done = steps.filter((s) => s.done).length
   return { steps, done, total: steps.length }

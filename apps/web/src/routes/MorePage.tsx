@@ -21,7 +21,7 @@ export default function MorePage() {
     <AppShell>
       <div className="card">
         <h1 className="title">更多</h1>
-        <p className="muted">{dog ? `${dog.name} 的家人、統計與帳號設定。` : '建立狗狗，或用邀請碼加入家人的狗狗。'}</p>
+        <p className="muted">{dog ? `${dog.name}的家人、統計與帳號設定。` : '建立狗狗，或用邀請碼加入家人的狗狗。'}</p>
       </div>
 
       {loaded && !dog ? (

@@ -216,18 +216,34 @@ export async function upsertHealthSchedule(input: {
   return { error }
 }
 
+/**
+ * 資料庫的 date 欄位是 'YYYY-MM-DD'。new Date('YYYY-MM-DD') 會被當成 UTC 午夜，
+ * 在 UTC 負時區會變成前一天，所以純日期一律用本地時間建立。
+ */
+export function parseLocalDate(value: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return new Date(value)
+}
+
+/** 本地日期的 'YYYY-MM-DD'（不要用 toISOString，那是 UTC 日期） */
+export function toLocalDateString(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export function formatDate(iso: string | null) {
   if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('zh-TW')
+  return parseLocalDate(iso).toLocaleDateString('zh-TW')
 }
 
 export function daysUntil(iso: string | null) {
   if (!iso) return null
-  const due = new Date(iso)
+  const due = parseLocalDate(iso)
   const now = new Date()
   due.setHours(0, 0, 0, 0)
   now.setHours(0, 0, 0, 0)
-  return Math.ceil((due.getTime() - now.getTime()) / 86400000)
+  // 用 round：遇到日光節約時間切換，一天不一定剛好 24 小時
+  return Math.round((due.getTime() - now.getTime()) / 86400000)
 }
 
 export function dueLabel(days: number | null) {
