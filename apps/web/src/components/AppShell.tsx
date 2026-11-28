@@ -3,7 +3,6 @@ import { signOut } from '../lib/auth'
 
 type Props = {
   children: React.ReactNode
-  pendingCount?: number
 }
 
 const NAV_ITEMS = [
@@ -12,7 +11,7 @@ const NAV_ITEMS = [
   { to: '/more', label: '更多', icon: '☰', end: false, isMore: true }
 ] as const
 
-export default function AppShell({ children, pendingCount = 0 }: Props) {
+export default function AppShell({ children }: Props) {
   const routeLocation = useLocation()
   const isMoreSection = routeLocation.pathname.startsWith('/more')
 
@@ -49,9 +48,6 @@ export default function AppShell({ children, pendingCount = 0 }: Props) {
             >
               <span className="nav-icon">{item.icon}</span>
               <span className="nav-label">{item.label}</span>
-              {'isMore' in item && item.isMore && pendingCount > 0 ? (
-                <span className="nav-badge">{pendingCount}</span>
-              ) : null}
             </NavLink>
           ))}
         </nav>

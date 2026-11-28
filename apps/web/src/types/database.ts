@@ -12,6 +12,8 @@ export type Dog = {
   gender: DogGender
   breed: string
   current_status: DogStatus
+  /** 家人加入用的邀請碼（只有家人看得到） */
+  invite_code: string
   created_at: string
   updated_at: string
 }
@@ -47,7 +49,9 @@ export type FoodRecord = {
   id: string
   dog_id: string
   user_id: string
-  image_url: string
+  /** 快速記一筆（不拍照）時為 null */
+  image_url: string | null
+  note: string | null
   recognition_label: string | null
   recognition_detail: string | null
   recorded_at: string

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
 import { useToast } from '../components/ToastProvider'
-import { fetchMyDogs } from '../lib/dogs'
+import DogSwitcher from '../components/DogSwitcher'
+import { useFamilyDog } from '../lib/useFamilyDog'
 import {
   SCHEDULE_LABELS,
   SCHEDULE_HINTS,
@@ -23,18 +24,14 @@ import {
   updateVetVisit,
   upsertHealthSchedule
 } from '../lib/health'
-import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
 import { markOnboarding } from '../lib/onboarding'
-import type { DogWithRole } from '../lib/dogs'
-import { fetchPendingRequestsForOwner } from '../lib/requests'
 import type { HealthSchedule, HealthScheduleType, PoopCondition, PottyLog, VetVisit } from '../types/database'
 
 const SCHEDULE_TYPES: HealthScheduleType[] = ['combo_11', 'rabies', 'heartworm', 'flea']
 
 export default function HealthPage() {
   const { showToast } = useToast()
-  const [dogs, setDogs] = useState<DogWithRole[]>([])
-  const [activeDogId, setActiveDogId] = useState<string | null>(null)
+  const { dogs, dog, dogId: activeDogId, loaded, nameOf, switchDog } = useFamilyDog()
   const [poopCount, setPoopCount] = useState(0)
   const [peeCount, setPeeCount] = useState(0)
   const [pottyLogs, setPottyLogs] = useState<PottyLog[]>([])
@@ -44,7 +41,6 @@ export default function HealthPage() {
   const [editingVetId, setEditingVetId] = useState<string | null>(null)
   const [visits, setVisits] = useState<VetVisit[]>([])
   const [schedules, setSchedules] = useState<HealthSchedule[]>([])
-  const [pendingCount, setPendingCount] = useState(0)
   const [busy, setBusy] = useState(false)
 
   const [showVetForm, setShowVetForm] = useState(false)
@@ -76,14 +72,6 @@ export default function HealthPage() {
     ])
     setVisits((v as VetVisit[]) ?? [])
     setSchedules((s as HealthSchedule[]) ?? [])
-  }, [])
-
-  useEffect(() => {
-    Promise.all([fetchMyDogs(), fetchPendingRequestsForOwner()]).then(([{ data }, { data: pending }]) => {
-      setDogs(data)
-      setPendingCount(pending?.length ?? 0)
-      if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
-    })
   }, [])
 
   useEffect(() => {
@@ -236,33 +224,16 @@ export default function HealthPage() {
   const scheduleMap = new Map(schedules.map((s) => [s.schedule_type, s]))
 
   return (
-    <AppShell pendingCount={pendingCount}>
+    <AppShell>
       <div className="card">
-        <h1 className="title">健康</h1>
-        {dogs.length > 0 ? (
-          <>
-            <div style={{ height: 10 }} />
-            <select
-              className="input"
-              value={activeDogId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value || null
-                setActiveDogId(id)
-                if (id) setPrimaryDogId(id)
-              }}
-            >
-              {dogs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {primaryDogLabel(dogs, d.id)}
-                </option>
-              ))}
-            </select>
-          </>
-        ) : (
+        <h1 className="title">{dog ? `${dog.name} 的健康` : '健康'}</h1>
+        {dog ? (
+          <DogSwitcher dogs={dogs} dogId={activeDogId} onChange={switchDog} />
+        ) : loaded ? (
           <div className="muted" style={{ marginTop: 8 }}>
-            請先到「更多」新增或加入狗狗
+            請先到「更多」建立狗狗，或用邀請碼加入家人的狗狗
           </div>
-        )}
+        ) : null}
       </div>
 
       {activeDogId ? (
@@ -385,6 +356,7 @@ export default function HealthPage() {
                     {v.reason ? ` ・ ${v.reason}` : ''}
                   </div>
                   {v.notes ? <div className="muted" style={{ marginTop: 4 }}>備註：{v.notes}</div> : null}
+                  <div className="muted record-by">記錄：{nameOf(v.user_id)}</div>
                 </div>
                 <div className="row-actions">
                   <button className="btn secondary btn-sm" onClick={() => openEditVet(v)} disabled={busy}>編輯</button>
@@ -407,7 +379,7 @@ export default function HealthPage() {
                   {log.poop_condition ? ` ・ ${POOP_CONDITION_LABELS[log.poop_condition]}` : ''}
                 </div>
                 <div className="muted">
-                  {new Date(log.recorded_at).toLocaleString('zh-TW')}
+                  {new Date(log.recorded_at).toLocaleString('zh-TW')} ・ {nameOf(log.user_id)}
                 </div>
               </div>
               {log.log_type === 'poop' ? (

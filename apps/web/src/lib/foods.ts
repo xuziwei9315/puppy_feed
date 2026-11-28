@@ -65,7 +65,7 @@ export async function deleteFoodRecord(record: Pick<FoodRecord, 'id' | 'image_ur
   const { data, error } = await supabase.from('food_records').delete().eq('id', record.id).select('id')
   if (error) return { error }
   if (!data || data.length === 0) return { error: new Error('只有上傳者或主人可以刪除這筆紀錄') }
-  const path = storagePathFromUrl(record.image_url, 'food-images')
+  const path = record.image_url ? storagePathFromUrl(record.image_url, 'food-images') : null
   if (path) await supabase.storage.from('food-images').remove([path])
   return { error: null }
 }
@@ -127,6 +127,38 @@ export async function uploadFoodPhoto(dogId: string, original: File) {
   }
 
   return { data: data as FoodRecord | null, error }
+}
+
+/** 不拍照，快速記一筆餵食 */
+export async function addQuickFeeding(dogId: string, note: string) {
+  const { data: userData } = await supabase.auth.getUser()
+  const userId = userData.user?.id
+  if (!userId) return { data: null, error: new Error('請先登入') }
+
+  const { data, error } = await supabase
+    .from('food_records')
+    .insert({ dog_id: dogId, user_id: userId, note: note.trim().slice(0, 100) || null })
+    .select()
+    .single()
+  return { data: data as FoodRecord | null, error }
+}
+
+/** 餵食的標題：有辨識結果用辨識結果，否則用備註 */
+export function feedingTitle(r: Pick<FoodRecord, 'recognition_label' | 'note'>) {
+  return r.note?.trim() || r.recognition_label || '餵食'
+}
+
+export function minutesSince(iso: string) {
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
+}
+
+export function formatAgo(iso: string) {
+  const m = minutesSince(iso)
+  if (m < 1) return '剛剛'
+  if (m < 60) return `${m} 分鐘前`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h} 小時前`
+  return `${Math.floor(h / 24)} 天前`
 }
 
 /** 從公開網址反推 Storage 路徑（刪除紀錄時順便刪檔） */

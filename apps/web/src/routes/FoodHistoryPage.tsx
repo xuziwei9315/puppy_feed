@@ -1,42 +1,27 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell'
+import DogSwitcher from '../components/DogSwitcher'
 import PhotoModal from '../components/PhotoModal'
 import { useToast } from '../components/ToastProvider'
-import { fetchMyDogs } from '../lib/dogs'
-import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
-import {
-  deleteFoodRecord,
-  fetchFoodRecords,
-  formatFoodTime,
-  getTodayRecords,
-  groupFoodByDate
-} from '../lib/foods'
-import type { DogWithRole } from '../lib/dogs'
+import { useFamilyDog } from '../lib/useFamilyDog'
+import { deleteFoodRecord, feedingTitle, fetchFoodRecords, formatFoodTime, getTodayRecords, groupFoodByDate } from '../lib/foods'
 import type { FoodRecord } from '../types/database'
 
 export default function FoodHistoryPage() {
   const { showToast } = useToast()
-  const [dogs, setDogs] = useState<DogWithRole[]>([])
-  const [activeDogId, setActiveDogId] = useState<string | null>(null)
+  const { dogs, dog, dogId, loaded, isOwner, myUserId, nameOf, switchDog } = useFamilyDog()
   const [records, setRecords] = useState<FoodRecord[]>([])
   const [preview, setPreview] = useState<FoodRecord | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    fetchMyDogs().then(({ data }) => {
-      setDogs(data)
-      if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!activeDogId) return
-    fetchFoodRecords(activeDogId, 100).then(({ data }) => setRecords((data as FoodRecord[]) ?? []))
-  }, [activeDogId])
+    if (!dogId) return
+    fetchFoodRecords(dogId, 100).then(({ data }) => setRecords((data as FoodRecord[]) ?? []))
+  }, [dogId])
 
   async function onDelete(record: FoodRecord) {
-    if (!confirm('確定刪除此食物紀錄？')) return
+    if (!confirm('確定刪除此餵食紀錄？')) return
     setBusy(true)
     const { error } = await deleteFoodRecord(record)
     setBusy(false)
@@ -52,16 +37,38 @@ export default function FoodHistoryPage() {
   const otherGroups = groupFoodByDate(records).filter((g) => g.date !== today)
 
   function renderRow(r: FoodRecord) {
+    const canDelete = isOwner || r.user_id === myUserId
+    const open = () => r.image_url && setPreview(r)
     return (
       <div key={r.id} className="record-table-row">
-        <span onClick={() => setPreview(r)}>{formatFoodTime(r.recorded_at)}</span>
-        <span onClick={() => setPreview(r)}>{r.recognition_label ?? '—'}</span>
-        <span className="record-actions">
-          <button className="thumb-btn" onClick={() => setPreview(r)}>
-            <img src={r.image_url} alt="" />
-          </button>
-          <button className="btn secondary btn-sm" onClick={() => onDelete(r)} disabled={busy}>刪除</button>
+        <span onClick={open}>{formatFoodTime(r.recorded_at)}</span>
+        <span onClick={open}>
+          {feedingTitle(r)}
+          <span className="muted record-by"> ・ {nameOf(r.user_id)}</span>
         </span>
+        <span className="record-actions">
+          {r.image_url ? (
+            <button className="thumb-btn" onClick={open} aria-label="查看照片">
+              <img src={r.image_url} alt="" />
+            </button>
+          ) : null}
+          {canDelete ? (
+            <button className="btn secondary btn-sm" onClick={() => onDelete(r)} disabled={busy}>刪除</button>
+          ) : null}
+        </span>
+      </div>
+    )
+  }
+
+  function renderTable(items: FoodRecord[]) {
+    return (
+      <div className="record-table">
+        <div className="record-table-head">
+          <span>時間</span>
+          <span>內容 ・ 誰餵的</span>
+          <span>操作</span>
+        </div>
+        {items.map(renderRow)}
       </div>
     )
   }
@@ -70,67 +77,32 @@ export default function FoodHistoryPage() {
     <AppShell>
       <div className="card">
         <div className="section-header">
-          <h1 className="title">食物紀錄</h1>
+          <h1 className="title">餵食紀錄</h1>
           <Link to="/" className="link-btn">回首頁</Link>
         </div>
-        {dogs.length > 0 ? (
-          <>
-            <div style={{ height: 10 }} />
-            <select
-              className="input"
-              value={activeDogId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value || null
-                setActiveDogId(id)
-                if (id) setPrimaryDogId(id)
-              }}
-            >
-              {dogs.map((d) => (
-                <option key={d.id} value={d.id}>{primaryDogLabel(dogs, d.id)}</option>
-              ))}
-            </select>
-          </>
-        ) : (
+        {dog ? (
+          <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} />
+        ) : loaded ? (
           <div className="muted" style={{ marginTop: 8 }}>還沒有狗狗</div>
-        )}
+        ) : null}
       </div>
 
-      {todayRecords.length > 0 ? (
+      {dog ? (
         <div className="card">
-          <h2 className="title">今日 ({todayRecords.length})</h2>
-          <div className="record-table">
-            <div className="record-table-head">
-              <span>時間</span>
-              <span>辨識結果</span>
-              <span>操作</span>
-            </div>
-            {todayRecords.map(renderRow)}
-          </div>
+          <h2 className="title">今日（{todayRecords.length} 次）</h2>
+          {todayRecords.length > 0 ? renderTable(todayRecords) : <div className="muted" style={{ marginTop: 8 }}>今天還沒有人餵</div>}
         </div>
       ) : null}
 
       {otherGroups.map((group) => (
         <div key={group.date} className="card">
-          <h2 className="title">{group.date}</h2>
-          <div className="record-table">
-            <div className="record-table-head">
-              <span>時間</span>
-              <span>辨識結果</span>
-              <span>操作</span>
-            </div>
-            {group.items.map(renderRow)}
-          </div>
+          <h2 className="title">{group.date}（{group.items.length} 次）</h2>
+          {renderTable(group.items)}
         </div>
       ))}
 
-      {records.length === 0 ? (
-        <div className="card">
-          <div className="muted">尚無食物紀錄，可在首頁拍照上傳。</div>
-        </div>
-      ) : null}
-
-      {preview ? (
-        <PhotoModal src={preview.image_url} alt={preview.recognition_label ?? '食物照片'} onClose={() => setPreview(null)} />
+      {preview?.image_url ? (
+        <PhotoModal src={preview.image_url} alt={feedingTitle(preview)} onClose={() => setPreview(null)} />
       ) : null}
     </AppShell>
   )

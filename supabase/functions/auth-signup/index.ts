@@ -31,11 +31,32 @@ Deno.serve(async (req) => {
       })
     }
 
+    if (!/^[\p{L}\p{N}._@+-]+$/u.test(account.trim()) || account.trim().length > 64 || password.length > 128) {
+      return new Response(JSON.stringify({ error: '帳號只能包含文字、數字與 . _ - @' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
       { auth: { autoRefreshToken: false, persistSession: false } }
     )
+
+    // 每個 IP 每小時 5 次、全站每小時 60 次（記錄在資料庫，見 record_signup_attempt）
+    const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown'
+    const { data: allowed, error: limitErr } = await supabaseAdmin.rpc('record_signup_attempt', {
+      p_ip: `signup:${ip}`,
+      p_per_ip: 5,
+      p_global: 60
+    })
+    if (!limitErr && allowed === false) {
+      return new Response(JSON.stringify({ error: '註冊太頻繁，請一小時後再試' }), {
+        status: 429,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
 
     const email = accountToEmail(account)
     const { data, error } = await supabaseAdmin.auth.admin.createUser({

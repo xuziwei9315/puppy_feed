@@ -41,7 +41,7 @@ export function dismissOnboarding() {
 
 export function onboardingProgress(state: OnboardingState, hasDog: boolean) {
   const steps = [
-    { id: 'dog', label: '新增或加入狗狗', done: hasDog || state.createdDog },
+    { id: 'dog', label: '建立狗狗，或用邀請碼加入家人', done: hasDog },
     { id: 'walk', label: '記錄一次遛狗', done: state.triedWalk },
     { id: 'health', label: '記錄健康資訊', done: state.triedHealth }
   ]

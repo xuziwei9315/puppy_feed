@@ -28,15 +28,6 @@ export async function fetchMyDogs() {
   return { data: dogs, error: null }
 }
 
-export async function fetchAllDogs() {
-  const { data, error } = await supabase
-    .from('dogs')
-    .select('id, name, breed, gender, birth_date, avatar_url, owner_id')
-    .order('name')
-
-  return { data: (data ?? []) as import('../types/database').Dog[], error }
-}
-
 export async function createDog(input: {
   name: string
   gender: DogGender
@@ -48,7 +39,8 @@ export async function createDog(input: {
   if (!userId) return { data: null, error: new Error('請先登入') }
 
   // dog_members 的 owner 列由資料庫 trigger（dogs_add_owner_member）自動建立
-  return await supabase
+  // 每個帳號只能有一隻狗，已經有狗時資料庫會拒絕（RLS）
+  const result = await supabase
     .from('dogs')
     .insert({
       owner_id: userId,
@@ -59,6 +51,10 @@ export async function createDog(input: {
     })
     .select()
     .single()
+  if (result.error && /row-level security/i.test(result.error.message)) {
+    return { ...result, error: new Error('你已經有狗狗了，一個帳號只能有一隻狗狗') }
+  }
+  return result
 }
 
 export async function updateDogStatus(dogId: string, status: DogStatus) {

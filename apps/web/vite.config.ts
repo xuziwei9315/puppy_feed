@@ -7,11 +7,17 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg'],
+      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png', 'push-sw.js'],
+      workbox: {
+        // 推播與點通知的處理寫在 public/push-sw.js
+        importScripts: ['/push-sw.js'],
+        navigateFallbackDenylist: [/^\/api\//]
+      },
       manifest: {
         name: 'Doggo Life',
         short_name: 'DoggoLife',
-        description: '記錄狗狗生活：遛狗、日常、共同扶養',
+        description: '全家一起記錄狗狗的生活：餵食、遛狗、健康',
+        lang: 'zh-Hant',
         start_url: '/',
         scope: '/',
         display: 'standalone',
@@ -20,12 +26,10 @@ export default defineConfig({
         background_color: '#FAF4EC',
         theme_color: '#8B5E3C',
         icons: [
-          {
-            src: '/icons/icon.svg',
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          }
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
         ]
       }
     })

@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import CaptchaChallenge from '../components/CaptchaChallenge'
 import { signInWithPassword, signUpWithPassword } from '../lib/auth'
 
 export default function LoginPage() {
   const nav = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from
+  const afterLogin = from && from.startsWith('/') && !from.startsWith('/login') ? from : '/'
+  const fromInvite = !!from?.startsWith('/more/join')
   const [account, setAccount] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -52,11 +56,11 @@ export default function LoginPage() {
       if (mode === 'login') {
         const { error: e } = await signInWithPassword(account.trim(), password)
         if (e) throw e
-        nav('/')
+        nav(afterLogin, { replace: true })
       } else {
         const { error: e } = await signUpWithPassword(account.trim(), password)
         if (e) throw e
-        nav('/')
+        nav(afterLogin, { replace: true })
       }
     } catch (e: unknown) {
       let msg = e instanceof Error ? e.message : '發生未知錯誤'
@@ -85,6 +89,9 @@ export default function LoginPage() {
           <p className="muted">
             {mode === 'login' ? '輸入帳號與密碼登入。' : '填寫帳號、密碼並通過驗證碼即可註冊，無需信箱驗證。'}
           </p>
+          {fromInvite ? (
+            <div className="pill" style={{ marginTop: 8 }}>🐾 家人邀請你一起照顧狗狗，登入或註冊後就會加入</div>
+          ) : null}
 
           <div style={{ height: 10 }} />
           <label className="muted">帳號</label>

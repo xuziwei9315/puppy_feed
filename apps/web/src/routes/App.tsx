@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import LoginPage from './LoginPage'
@@ -7,7 +7,6 @@ import SetPasswordPage from './SetPasswordPage'
 import HomePage from './HomePage'
 import MorePage from './MorePage'
 import JoinPage from './JoinPage'
-import RequestsPage from './RequestsPage'
 import WalkHistoryPage from './WalkHistoryPage'
 import FoodHistoryPage from './FoodHistoryPage'
 import CreateDogPage from './CreateDogPage'
@@ -18,6 +17,7 @@ import InsightsPage from './InsightsPage'
 import HealthPage from './HealthPage'
 
 export default function App() {
+  const location = useLocation()
   const [loading, setLoading] = useState(true)
   const [authed, setAuthed] = useState(false)
 
@@ -54,11 +54,15 @@ export default function App() {
     )
   }
 
-  const guard = (el: React.ReactNode) => (authed ? el : <Navigate to="/login" replace />)
+  // 未登入時記住原本要去的頁面（例如家人分享的邀請連結），登入後導回
+  const guard = (el: React.ReactNode) =>
+    authed ? el : <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />
+  const from = (location.state as { from?: string } | null)?.from
+  const afterLogin = from && from.startsWith('/') && !from.startsWith('/login') ? from : '/'
 
   return (
     <Routes>
-      <Route path="/login" element={authed ? <Navigate to="/" replace /> : <LoginPage />} />
+      <Route path="/login" element={authed ? <Navigate to={afterLogin} replace /> : <LoginPage />} />
       <Route path="/forgot-password" element={authed ? <Navigate to="/" replace /> : <ForgotPasswordPage />} />
       <Route path="/verify" element={<Navigate to="/login" replace />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
@@ -67,15 +71,15 @@ export default function App() {
       <Route path="/health" element={guard(<HealthPage />)} />
       <Route path="/more" element={guard(<MorePage />)} />
       <Route path="/more/join" element={guard(<JoinPage />)} />
-      <Route path="/more/requests" element={guard(<RequestsPage />)} />
+      <Route path="/more/requests" element={<Navigate to="/more/members" replace />} />
       <Route path="/more/create-dog" element={guard(<CreateDogPage />)} />
       <Route path="/more/account" element={guard(<AccountPage />)} />
       <Route path="/more/members" element={guard(<MembersPage />)} />
       <Route path="/insights" element={guard(<InsightsPage />)} />
       <Route path="/walks" element={guard(<WalkHistoryPage />)} />
       <Route path="/foods" element={guard(<FoodHistoryPage />)} />
-      <Route path="/join" element={<Navigate to="/more/join" replace />} />
-      <Route path="/requests" element={<Navigate to="/more/requests" replace />} />
+      <Route path="/join" element={<Navigate to={`/more/join${location.search}`} replace />} />
+      <Route path="/requests" element={<Navigate to="/more/members" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

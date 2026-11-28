@@ -65,7 +65,26 @@ export async function removeDogMember(memberId: string) {
   return { error: null }
 }
 
-/** 共同扶養者自行退出 */
+/** 用邀請碼加入家人的狗狗，成功回傳 dog id */
+export async function joinWithInviteCode(code: string) {
+  const { data, error } = await supabase.rpc('join_dog_with_code', { p_code: code })
+  if (error) return { dogId: null, error: new Error(error.message) }
+  return { dogId: data as string, error: null }
+}
+
+/** 主人更換邀請碼（舊的立刻失效） */
+export async function regenerateInviteCode(dogId: string) {
+  const { data, error } = await supabase.rpc('regenerate_invite_code', { p_dog_id: dogId })
+  if (error) return { code: null, error: new Error(error.message) }
+  return { code: data as string, error: null }
+}
+
+/** 顯示用：ABCD-EFGH */
+export function formatInviteCode(code: string) {
+  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code
+}
+
+/** 家人自行退出 */
 export async function leaveDog(dogId: string) {
   const { data: userData } = await supabase.auth.getUser()
   const userId = userData.user?.id

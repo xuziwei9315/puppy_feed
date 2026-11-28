@@ -52,6 +52,21 @@ export async function fetchActiveWalk(dogId: string) {
     .maybeSingle()
 }
 
+/** 其他家人正在進行中的遛狗（6 小時內開始、還沒結束） */
+export async function fetchFamilyOngoingWalks(dogId: string, excludeUserId: string | null) {
+  const since = new Date(Date.now() - 6 * 3600 * 1000).toISOString()
+  let query = supabase
+    .from('walks')
+    .select('id, user_id, started_at')
+    .eq('dog_id', dogId)
+    .is('ended_at', null)
+    .gte('started_at', since)
+    .order('started_at', { ascending: false })
+  if (excludeUserId) query = query.neq('user_id', excludeUserId)
+  const { data } = await query
+  return (data ?? []) as Pick<Walk, 'id' | 'user_id' | 'started_at'>[]
+}
+
 export async function startWalk(dogId: string) {
   const { data: userData } = await supabase.auth.getUser()
   const userId = userData.user?.id
