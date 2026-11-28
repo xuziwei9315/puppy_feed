@@ -1030,6 +1030,7 @@ a {
 }
 
 .record-by {
+  white-space: nowrap;
   font-size: 12px;
 }
 

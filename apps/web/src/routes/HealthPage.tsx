@@ -379,7 +379,7 @@ export default function HealthPage() {
                   {log.poop_condition ? ` ・ ${POOP_CONDITION_LABELS[log.poop_condition]}` : ''}
                 </div>
                 <div className="muted">
-                  {new Date(log.recorded_at).toLocaleString('zh-TW')} ・ {nameOf(log.user_id)}
+                  {new Date(log.recorded_at).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ・ {nameOf(log.user_id)}
                 </div>
               </div>
               {log.log_type === 'poop' ? (

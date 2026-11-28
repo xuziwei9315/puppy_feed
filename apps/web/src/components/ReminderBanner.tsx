@@ -23,7 +23,7 @@ export default function ReminderBanner({ reminders, dogName }: Props) {
             {r.days <= 0 ? '今天到期' : `${r.days} 天後`}
           </span>
           <span>
-            {dogName} 的{r.label}
+            {dogName}的{r.label}
           </span>
         </div>
       ))}
