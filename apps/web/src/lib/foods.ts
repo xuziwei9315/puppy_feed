@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { recognizeFoodImage } from './api'
+import { compressImage, fileExtension, storageErrorMessage } from './image'
 import type { FoodRecord } from '../types/database'
 
 async function analyzeFoodLocally(file: File): Promise<{ label: string; detail: string }> {
@@ -42,8 +43,9 @@ async function analyzeFoodLocally(file: File): Promise<{ label: string; detail: 
         resolve({ label: '乾狗糧', detail: `偏棕黃色調，推測為乾糧或飼料。` })
       } else if (b > r && b > g) {
         resolve({ label: '濕食罐頭', detail: `色調偏深，可能是濕食或肉泥罐頭。` })
+      } else {
+        resolve({ label: '狗食', detail: `依照片色調分析 (RGB ${r},${g},${b})。` })
       }
-      resolve({ label: '狗食', detail: `依照片色調分析 (RGB ${r},${g},${b})。` })
     }
     img.onerror = () => {
       URL.revokeObjectURL(url)
@@ -59,9 +61,13 @@ async function recognizeFood(file: File) {
   return await analyzeFoodLocally(file)
 }
 
-export async function deleteFoodRecord(recordId: string) {
-  const { error } = await supabase.from('food_records').delete().eq('id', recordId)
-  return { error }
+export async function deleteFoodRecord(record: Pick<FoodRecord, 'id' | 'image_url'>) {
+  const { data, error } = await supabase.from('food_records').delete().eq('id', record.id).select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('只有上傳者或主人可以刪除這筆紀錄') }
+  const path = storagePathFromUrl(record.image_url, 'food-images')
+  if (path) await supabase.storage.from('food-images').remove([path])
+  return { error: null }
 }
 export async function fetchFoodRecords(dogId: string, limit = 50) {
   return await supabase
@@ -82,43 +88,52 @@ export async function fetchLatestFoodRecord(dogId: string) {
     .maybeSingle()
 }
 
-export async function uploadFoodPhoto(dogId: string, file: File) {
+export async function uploadFoodPhoto(dogId: string, original: File) {
   const { data: userData } = await supabase.auth.getUser()
   const userId = userData.user?.id
   if (!userId) return { data: null, error: new Error('請先登入') }
 
-  const ext = file.name.split('.').pop() || 'jpg'
-  const path = `${dogId}/${Date.now()}.${ext}`
+  const file = await compressImage(original)
+  const path = `${dogId}/${Date.now()}.${fileExtension(file)}`
 
-  const { error: uploadErr } = await supabase.storage.from('food-images').upload(path, file, {
-    cacheControl: '3600',
-    upsert: false
-  })
+  // 上傳與辨識同時進行
+  const [{ error: uploadErr }, recognition] = await Promise.all([
+    supabase.storage.from('food-images').upload(path, file, {
+      cacheControl: '3600',
+      contentType: file.type || undefined,
+      upsert: false
+    }),
+    recognizeFood(file)
+  ])
+  if (uploadErr) return { data: null, error: new Error(storageErrorMessage(uploadErr.message)) }
 
-  let imageUrl: string
-  if (uploadErr) {
-    // Storage 未設定時，改用本機預覽 URL（開發用）
-    imageUrl = URL.createObjectURL(file)
-  } else {
-    const { data: urlData } = supabase.storage.from('food-images').getPublicUrl(path)
-    imageUrl = urlData.publicUrl
-  }
-
-  const recognition = await recognizeFood(file)
+  const { data: urlData } = supabase.storage.from('food-images').getPublicUrl(path)
 
   const { data, error } = await supabase
     .from('food_records')
     .insert({
       dog_id: dogId,
       user_id: userId,
-      image_url: imageUrl,
+      image_url: urlData.publicUrl,
       recognition_label: recognition.label,
       recognition_detail: recognition.detail
     })
     .select()
     .single()
 
+  if (error) {
+    // 寫入失敗就把剛上傳的檔案清掉，避免留下孤兒檔
+    await supabase.storage.from('food-images').remove([path])
+  }
+
   return { data: data as FoodRecord | null, error }
+}
+
+/** 從公開網址反推 Storage 路徑（刪除紀錄時順便刪檔） */
+function storagePathFromUrl(url: string, bucket: string) {
+  const marker = `/storage/v1/object/public/${bucket}/`
+  const idx = url.indexOf(marker)
+  return idx >= 0 ? decodeURIComponent(url.slice(idx + marker.length)) : null
 }
 
 export function formatFoodDate(iso: string) {

@@ -1,4 +1,6 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3001'
+import { supabase } from './supabase'
+
+const API_BASE =(import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:3001'
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '') ?? ''
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
@@ -42,7 +44,14 @@ export async function recognizeFoodImage(file: File): Promise<{ label: string; d
   const form = new FormData()
   form.append('image', file)
   try {
-    const res = await fetch(`${API_BASE}/api/recognize-food`, { method: 'POST', body: form })
+    // 後端會驗證登入者身分，避免辨識 API 被外人濫用
+    const { data: sessionData } = await supabase.auth.getSession()
+    const token = sessionData.session?.access_token
+    const res = await fetch(`${API_BASE}/api/recognize-food`, {
+      method: 'POST',
+      body: form,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined
+    })
     if (!res.ok) return null
     const data = (await res.json()) as { label?: string; detail?: string }
     if (!data.label) return null

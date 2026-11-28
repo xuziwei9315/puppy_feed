@@ -5,7 +5,16 @@ import WalkMap from '../components/WalkMap'
 import { useToast } from '../components/ToastProvider'
 import { fetchMyDogs } from '../lib/dogs'
 import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
-import { deleteWalk, fetchRecentWalks, formatDuration, formatWalkDate, formatWalkTime, updateWalkNotes } from '../lib/walks'
+import {
+  deleteWalk,
+  fetchRecentWalks,
+  formatDistance,
+  formatDuration,
+  formatWalkDate,
+  formatWalkTime,
+  routeDistanceMeters,
+  updateWalkNotes
+} from '../lib/walks'
 import type { DogWithRole } from '../lib/dogs'
 import type { Walk } from '../types/database'
 
@@ -103,6 +112,7 @@ export default function WalkHistoryPage() {
                 <div className="muted" style={{ marginTop: 4 }}>
                   {w.is_manual ? '手動新增' : '計時器'}
                   {(w.route_points?.length ?? 0) > 0 ? ` ・ ${w.route_points.length} 個定位點` : ''}
+                  {routeDistanceMeters(w.route_points) > 0 ? ` ・ ${formatDistance(routeDistanceMeters(w.route_points))}` : ''}
                 </div>
                 {w.notes ? <div className="muted" style={{ marginTop: 4 }}>備註：{w.notes}</div> : null}
               </div>

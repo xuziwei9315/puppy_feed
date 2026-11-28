@@ -10,18 +10,22 @@ import {
   fetchWeeklyWalkStats,
   formatPottyConditionSummary
 } from '../lib/stats'
+import { fetchPendingRequestsForOwner } from '../lib/requests'
+import { formatDistance } from '../lib/walks'
 import type { DogWithRole } from '../lib/dogs'
 
 export default function InsightsPage() {
   const [dogs, setDogs] = useState<DogWithRole[]>([])
   const [activeDogId, setActiveDogId] = useState<string | null>(null)
   const [potty, setPotty] = useState({ poop: 0, pee: 0, byCondition: { diarrhea: 0, normal: 0, soft: 0, hard: 0 } })
-  const [walks, setWalks] = useState({ count: 0, totalMinutes: 0 })
+  const [walks, setWalks] = useState({ count: 0, totalMinutes: 0, totalMeters: 0 })
   const [vetCount, setVetCount] = useState(0)
+  const [pendingCount, setPendingCount] = useState(0)
 
   useEffect(() => {
-    fetchMyDogs().then(({ data }) => {
+    Promise.all([fetchMyDogs(), fetchPendingRequestsForOwner()]).then(([{ data }, { data: pending }]) => {
       setDogs(data)
+      setPendingCount(pending?.length ?? 0)
       if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
     })
   }, [])
@@ -42,7 +46,7 @@ export default function InsightsPage() {
   const condSummary = formatPottyConditionSummary(potty.byCondition)
 
   return (
-    <AppShell>
+    <AppShell pendingCount={pendingCount}>
       <div className="card">
         <div className="section-header">
           <h1 className="title">趨勢回顧</h1>
@@ -95,6 +99,7 @@ export default function InsightsPage() {
             {walks.count > 0 ? (
               <div className="muted" style={{ marginTop: 8 }}>
                 平均每次約 {Math.round(walks.totalMinutes / walks.count)} 分鐘
+                {walks.totalMeters > 0 ? ` ・ 總距離 ${formatDistance(walks.totalMeters)}` : ''}
               </div>
             ) : null}
           </div>

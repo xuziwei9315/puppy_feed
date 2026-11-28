@@ -24,6 +24,7 @@ import {
   upsertHealthSchedule
 } from '../lib/health'
 import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
+import { markOnboarding } from '../lib/onboarding'
 import type { DogWithRole } from '../lib/dogs'
 import { fetchPendingRequestsForOwner } from '../lib/requests'
 import type { HealthSchedule, HealthScheduleType, PoopCondition, PottyLog, VetVisit } from '../types/database'
@@ -105,6 +106,7 @@ export default function HealthPage() {
       return
     }
     setShowPoopPicker(false)
+    markOnboarding('triedHealth')
     await loadPotty(activeDogId)
     if (type === 'poop' && poopCondition) {
       showToast(`便便 +1（${POOP_CONDITION_LABELS[poopCondition]}）`)
@@ -147,6 +149,7 @@ export default function HealthPage() {
       return
     }
     const wasEdit = !!editingVetId
+    markOnboarding('triedHealth')
     setShowVetForm(false)
     setEditingVetId(null)
     setVisitDate('')
@@ -225,6 +228,7 @@ export default function HealthPage() {
       return
     }
     setEditingSchedule(null)
+    markOnboarding('triedHealth')
     await loadHealth(activeDogId)
     showToast('施打紀錄已更新')
   }

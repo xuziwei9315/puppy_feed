@@ -6,13 +6,21 @@ export async function syncWalkRoute(walkId: string, routePoints: RoutePoint[]) {
 }
 
 export async function deleteWalk(walkId: string) {
-  const { error } = await supabase.from('walks').delete().eq('id', walkId)
-  return { error }
+  const { data, error } = await supabase.from('walks').delete().eq('id', walkId).select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('只有遛狗的人或主人可以刪除這筆紀錄') }
+  return { error: null }
 }
 
 export async function updateWalkNotes(walkId: string, notes: string) {
-  const { error } = await supabase.from('walks').update({ notes: notes.trim() || null }).eq('id', walkId)
-  return { error }
+  const { data, error } = await supabase
+    .from('walks')
+    .update({ notes: notes.trim() || null })
+    .eq('id', walkId)
+    .select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('只有遛狗的人或主人可以修改備註') }
+  return { error: null }
 }
 
 export async function fetchWalkById(walkId: string) {
@@ -98,6 +106,34 @@ export async function createManualWalk(input: {
     })
     .select()
     .single()
+}
+
+const EARTH_RADIUS_M = 6371000
+
+function haversine(a: RoutePoint, b: RoutePoint) {
+  const toRad = (d: number) => (d * Math.PI) / 180
+  const dLat = toRad(b.lat - a.lat)
+  const dLng = toRad(b.lng - a.lng)
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h))
+}
+
+/** 路線總距離（公尺）。忽略精度太差的點，以及 GPS 漂移造成的極小位移 */
+export function routeDistanceMeters(points: RoutePoint[] | null | undefined) {
+  if (!points || points.length < 2) return 0
+  const usable = points.filter((p) => p.accuracy === undefined || p.accuracy <= 50)
+  let total = 0
+  for (let i = 1; i < usable.length; i++) {
+    const d = haversine(usable[i - 1], usable[i])
+    if (d >= 2) total += d
+  }
+  return Math.round(total)
+}
+
+export function formatDistance(meters: number) {
+  if (meters <= 0) return '—'
+  if (meters < 1000) return `${meters} 公尺`
+  return `${(meters / 1000).toFixed(2)} 公里`
 }
 
 export function formatDuration(startedAt: string, endedAt: string | null) {

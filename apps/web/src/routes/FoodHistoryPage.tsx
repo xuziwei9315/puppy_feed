@@ -35,14 +35,14 @@ export default function FoodHistoryPage() {
     fetchFoodRecords(activeDogId, 100).then(({ data }) => setRecords((data as FoodRecord[]) ?? []))
   }, [activeDogId])
 
-  async function onDelete(id: string) {
+  async function onDelete(record: FoodRecord) {
     if (!confirm('確定刪除此食物紀錄？')) return
     setBusy(true)
-    const { error } = await deleteFoodRecord(id)
+    const { error } = await deleteFoodRecord(record)
     setBusy(false)
     if (error) showToast(error.message)
     else {
-      setRecords((prev) => prev.filter((r) => r.id !== id))
+      setRecords((prev) => prev.filter((r) => r.id !== record.id))
       showToast('已刪除')
     }
   }
@@ -60,7 +60,7 @@ export default function FoodHistoryPage() {
           <button className="thumb-btn" onClick={() => setPreview(r)}>
             <img src={r.image_url} alt="" />
           </button>
-          <button className="btn secondary btn-sm" onClick={() => onDelete(r.id)} disabled={busy}>刪除</button>
+          <button className="btn secondary btn-sm" onClick={() => onDelete(r)} disabled={busy}>刪除</button>
         </span>
       </div>
     )

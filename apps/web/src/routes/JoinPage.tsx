@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
 import { useToast } from '../components/ToastProvider'
 import { calcAge, fetchAllDogs, fetchMyDogs, genderLabel } from '../lib/dogs'
-import { fetchMyRequests, submitCaretakerRequest } from '../lib/requests'
+import { fetchMyRequests, requestErrorMessage, submitCaretakerRequest } from '../lib/requests'
 import type { Dog } from '../types/database'
 
 export default function JoinPage() {
@@ -33,7 +33,7 @@ export default function JoinPage() {
     const { error } = await submitCaretakerRequest(dog.id, requestMessage)
     setBusyId(null)
     if (error) {
-      showToast(error.message)
+      showToast(requestErrorMessage(error.message))
       return
     }
     setMyRequestDogIds((prev) => new Set([...prev, dog.id]))
@@ -70,7 +70,9 @@ export default function JoinPage() {
           return (
             <div key={dog.id} className="card">
               <div className="dog-profile">
-                <div className="dog-avatar">🐶</div>
+                <div className="dog-avatar">
+                  {dog.avatar_url ? <img src={dog.avatar_url} alt={dog.name} /> : '🐶'}
+                </div>
                 <div style={{ flex: 1 }}>
                   <div className="dog-name">{dog.name}</div>
                   <div className="muted">

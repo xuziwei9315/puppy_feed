@@ -106,29 +106,30 @@ export async function submitCaretakerRequest(dogId: string, message?: string) {
   return { data: data as CaretakerRequest | null, error }
 }
 
+/** 批准：由資料庫 RPC 一次完成「加入成員 + 更新申請狀態」，並檢查呼叫者是主人 */
 export async function approveRequest(req: CaretakerRequest) {
-  const { data: userData } = await supabase.auth.getUser()
-  const resolverId = userData.user?.id
-  if (!resolverId) return { error: new Error('請先登入') }
-
-  const { error: memberError } = await supabase.from('dog_members').insert({
-    dog_id: req.dog_id,
-    user_id: req.requester_id,
-    role: 'caretaker'
-  })
-
-  if (memberError) return { error: memberError }
-
-  const { error } = await supabase
-    .from('caretaker_requests')
-    .update({
-      status: 'approved',
-      resolved_at: new Date().toISOString(),
-      resolved_by: resolverId
-    })
-    .eq('id', req.id)
-
+  const { error } = await supabase.rpc('approve_caretaker_request', { p_request_id: req.id })
   return { error }
+}
+
+/** 申請者撤回尚未審核的申請 */
+export async function cancelRequest(id: string) {
+  const { data, error } = await supabase
+    .from('caretaker_requests')
+    .delete()
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('申請已被處理，無法撤回') }
+  return { error: null }
+}
+
+/** 把資料庫錯誤轉成看得懂的訊息 */
+export function requestErrorMessage(message: string) {
+  if (/caretaker_requests_one_pending|duplicate key/i.test(message)) return '你已經送出過申請，請等待主人審核'
+  if (/row-level security/i.test(message)) return '你已經是這隻狗狗的成員了'
+  return message
 }
 
 export async function rejectRequest(id: string) {

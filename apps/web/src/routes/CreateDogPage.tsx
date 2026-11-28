@@ -4,6 +4,7 @@ import AppShell from '../components/AppShell'
 import { useToast } from '../components/ToastProvider'
 import { createDog } from '../lib/dogs'
 import { setPrimaryDogId } from '../lib/primaryDog'
+import { markOnboarding } from '../lib/onboarding'
 import type { DogGender } from '../types/database'
 
 export default function CreateDogPage() {
@@ -28,6 +29,7 @@ export default function CreateDogPage() {
       return
     }
     if (data?.id) setPrimaryDogId(data.id)
+    markOnboarding('createdDog')
     showToast(`已建立 ${data?.name}！`)
     nav('/')
   }

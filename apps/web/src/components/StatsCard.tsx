@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { formatPottyConditionSummary } from '../lib/stats'
+import { formatDistance } from '../lib/walks'
 import type { WeeklyPottyStats, WeeklyWalkStats } from '../lib/stats'
 
 type Props = {
@@ -38,7 +39,9 @@ export default function StatsCard({ potty, walks, vetCount }: Props) {
         </div>
       </div>
       {condSummary ? <div className="muted" style={{ marginTop: 8 }}>便便狀況：{condSummary}</div> : null}
-      <div className="muted" style={{ marginTop: 4 }}>本月就醫 {vetCount} 次</div>
+      <div className="muted" style={{ marginTop: 4 }}>
+        {walks.totalMeters > 0 ? `本週遛狗 ${formatDistance(walks.totalMeters)} ・ ` : ''}本月就醫 {vetCount} 次
+      </div>
     </div>
   )
 }

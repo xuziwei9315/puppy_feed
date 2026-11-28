@@ -59,8 +59,28 @@ export async function isDogOwner(dogId: string) {
 }
 
 export async function removeDogMember(memberId: string) {
-  const { error } = await supabase.from('dog_members').delete().eq('id', memberId)
-  return { error }
+  const { data, error } = await supabase.from('dog_members').delete().eq('id', memberId).select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('沒有權限移除此成員') }
+  return { error: null }
+}
+
+/** 共同扶養者自行退出 */
+export async function leaveDog(dogId: string) {
+  const { data: userData } = await supabase.auth.getUser()
+  const userId = userData.user?.id
+  if (!userId) return { error: new Error('請先登入') }
+
+  const { data, error } = await supabase
+    .from('dog_members')
+    .delete()
+    .eq('dog_id', dogId)
+    .eq('user_id', userId)
+    .eq('role', 'caretaker')
+    .select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('主人無法退出，請改用刪除狗狗') }
+  return { error: null }
 }
 
 export async function deleteDog(dogId: string) {

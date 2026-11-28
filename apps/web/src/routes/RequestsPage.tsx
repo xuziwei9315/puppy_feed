@@ -2,7 +2,13 @@ import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
 import { useToast } from '../components/ToastProvider'
-import { approveRequest, fetchMyRequests, fetchPendingRequestsForOwner, rejectRequest } from '../lib/requests'
+import {
+  approveRequest,
+  cancelRequest,
+  fetchMyRequests,
+  fetchPendingRequestsForOwner,
+  rejectRequest
+} from '../lib/requests'
 import type { CaretakerRequest } from '../types/database'
 
 export default function RequestsPage() {
@@ -42,6 +48,18 @@ export default function RequestsPage() {
     if (error) showToast(error.message)
     else {
       showToast('已拒絕申請')
+      await load()
+    }
+  }
+
+  async function onCancel(id: string) {
+    if (!confirm('確定撤回這筆申請？')) return
+    setBusyId(id)
+    const { error } = await cancelRequest(id)
+    setBusyId(null)
+    if (error) showToast(error.message)
+    else {
+      showToast('已撤回申請')
       await load()
     }
   }
@@ -114,7 +132,18 @@ export default function RequestsPage() {
                 <div className="walk-item-title">{req.dogs?.name ?? '未知狗狗'}</div>
                 <div className="muted">{new Date(req.created_at).toLocaleString('zh-TW')}</div>
               </div>
-              <span className="pill">{statusLabel(req.status)}</span>
+              <div className="row-actions">
+                <span className="pill">{statusLabel(req.status)}</span>
+                {req.status === 'pending' ? (
+                  <button
+                    className="btn secondary btn-sm"
+                    onClick={() => onCancel(req.id)}
+                    disabled={busyId === req.id}
+                  >
+                    撤回
+                  </button>
+                ) : null}
+              </div>
             </div>
           ))
         )}

@@ -14,7 +14,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export function showLocalNotification(title: string, body: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return
   try {
-    new Notification(title, { body, icon: '/pwa-192x192.png' })
+    new Notification(title, { body, icon: '/icons/icon.svg' })
   } catch {
     // ignore
   }

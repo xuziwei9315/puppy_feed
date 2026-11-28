@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AppShell from '../components/AppShell'
 import DogProfileCard from '../components/DogProfileCard'
+import OnboardingBanner from '../components/OnboardingBanner'
+import { markOnboarding } from '../lib/onboarding'
 import ReminderBanner from '../components/ReminderBanner'
 import StatsCard from '../components/StatsCard'
 import { useToast } from '../components/ToastProvider'
@@ -13,7 +15,15 @@ import { fetchLatestFoodRecord, formatFoodTime, uploadFoodPhoto } from '../lib/f
 import { checkAndNotifyReminders, fetchUpcomingReminders } from '../lib/notifications'
 import { fetchPendingRequestsForOwner } from '../lib/requests'
 import { fetchMonthlyVetCount, fetchWeeklyPottyStats, fetchWeeklyWalkStats } from '../lib/stats'
-import { createManualWalk, endWalk, fetchActiveWalk, startWalk, syncWalkRoute } from '../lib/walks'
+import {
+  createManualWalk,
+  endWalk,
+  fetchActiveWalk,
+  formatDistance,
+  routeDistanceMeters,
+  startWalk,
+  syncWalkRoute
+} from '../lib/walks'
 import type { HealthReminder } from '../lib/notifications'
 import type { DogStatus, FoodRecord, RoutePoint } from '../types/database'
 import type { WeeklyPottyStats, WeeklyWalkStats } from '../lib/stats'
@@ -21,6 +31,7 @@ import type { WeeklyPottyStats, WeeklyWalkStats } from '../lib/stats'
 export default function HomePage() {
   const { showToast } = useToast()
   const [dogs, setDogs] = useState<DogWithRole[]>([])
+  const [dogsLoaded, setDogsLoaded] = useState(false)
   const [activeDogId, setActiveDogId] = useState<string | null>(null)
   const [latestFood, setLatestFood] = useState<FoodRecord | null>(null)
   const [pendingCount, setPendingCount] = useState(0)
@@ -57,6 +68,7 @@ export default function HomePage() {
       fetchPendingRequestsForOwner()
     ])
     setDogs(myDogs)
+    setDogsLoaded(true)
     setPendingCount(pending?.length ?? 0)
     return myDogs
   }, [])
@@ -201,13 +213,15 @@ export default function HomePage() {
       showToast(error.message)
       return
     }
+    const meters = routeDistanceMeters(routePointsRef.current)
     setActiveWalkId(null)
     setStartedAt(null)
     routePointsRef.current = []
+    markOnboarding('triedWalk')
     if (activeDogId && activeDog) {
       loadExtras(activeDogId, activeDog.name)
     }
-    showToast('遛狗結束，已儲存紀錄')
+    showToast(meters > 0 ? `遛狗結束，走了 ${formatDistance(meters)}` : '遛狗結束，已儲存紀錄')
   }
 
   async function onManualWalk() {
@@ -235,6 +249,7 @@ export default function HomePage() {
     setManualStart('')
     setManualEnd('')
     setManualNotes('')
+    markOnboarding('triedWalk')
     if (activeDogId) loadExtras(activeDogId, activeDog.name)
     showToast('手動紀錄已新增')
   }
@@ -260,6 +275,8 @@ export default function HomePage() {
 
   return (
     <AppShell pendingCount={pendingCount}>
+      {dogsLoaded ? <OnboardingBanner hasDog={dogs.length > 0} /> : null}
+
       {activeDog && reminders.length > 0 ? (
         <ReminderBanner reminders={reminders} dogName={activeDog.name} />
       ) : null}
@@ -268,7 +285,7 @@ export default function HomePage() {
         <StatsCard potty={pottyStats} walks={walkStats} vetCount={vetCount} />
       ) : null}
 
-      {dogs.length > 0 ? (
+      {!dogsLoaded ? null : dogs.length > 0 ? (
         <div className="card compact-card">
           <select
             className="input"
@@ -323,6 +340,9 @@ export default function HomePage() {
           {walking ? (
             <div className="muted" style={{ marginTop: 4 }}>
               定位追蹤中 ・ {routePointsRef.current.length} 個點
+              {routeDistanceMeters(routePointsRef.current) > 0
+                ? ` ・ ${formatDistance(routeDistanceMeters(routePointsRef.current))}`
+                : ''}
             </div>
           ) : null}
           <div className="row" style={{ marginTop: 12 }}>

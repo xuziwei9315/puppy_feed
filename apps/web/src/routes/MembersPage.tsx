@@ -4,7 +4,7 @@ import AppShell from '../components/AppShell'
 import { useToast } from '../components/ToastProvider'
 import { fetchMyDogs } from '../lib/dogs'
 import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
-import { deleteDog, fetchDogMembers, isDogOwner, removeDogMember, type DogMemberRow } from '../lib/members'
+import { deleteDog, fetchDogMembers, isDogOwner, leaveDog, removeDogMember, type DogMemberRow } from '../lib/members'
 import type { DogWithRole } from '../lib/dogs'
 
 export default function MembersPage() {
@@ -55,6 +55,23 @@ export default function MembersPage() {
       const remaining = dogs.filter((d) => d.id !== activeDogId)
       setDogs(remaining)
       setActiveDogId(pickPrimaryDogId(remaining))
+    }
+  }
+
+  async function onLeave() {
+    if (!activeDogId) return
+    const dog = dogs.find((d) => d.id === activeDogId)
+    if (!confirm(`確定退出 ${dog?.name} 的共同扶養？之後需要重新申請才能看到紀錄。`)) return
+    setBusy(true)
+    const { error } = await leaveDog(activeDogId)
+    setBusy(false)
+    if (error) showToast(error.message)
+    else {
+      showToast(`已退出 ${dog?.name ?? '狗狗'} 的共同扶養`)
+      const remaining = dogs.filter((d) => d.id !== activeDogId)
+      setDogs(remaining)
+      setActiveDogId(pickPrimaryDogId(remaining))
+      if (remaining.length === 0) setMembers([])
     }
   }
 
@@ -114,6 +131,15 @@ export default function MembersPage() {
           <p className="muted">刪除狗狗會一併刪除所有遛狗、食物、健康紀錄。</p>
           <div style={{ height: 8 }} />
           <button className="btn danger-btn" onClick={onDeleteDog} disabled={busy}>刪除此狗狗</button>
+        </div>
+      ) : null}
+
+      {dogs.find((d) => d.id === activeDogId)?.member_role === 'caretaker' ? (
+        <div className="card danger-card">
+          <h2 className="title">退出共同扶養</h2>
+          <p className="muted">退出後將看不到這隻狗狗的紀錄，你之前新增的紀錄會保留。</p>
+          <div style={{ height: 8 }} />
+          <button className="btn danger-btn" onClick={onLeave} disabled={busy}>退出共同扶養</button>
         </div>
       ) : null}
     </AppShell>

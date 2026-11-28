@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type { DogGender, DogStatus, MemberRole } from '../types/database'
 import type { DogWithRole } from './primaryDog'
+import { compressImage, fileExtension, storageErrorMessage } from './image'
 export type { DogWithRole } from './primaryDog'
 
 export async function fetchMyDogs() {
@@ -46,6 +47,7 @@ export async function createDog(input: {
   const userId = userData.user?.id
   if (!userId) return { data: null, error: new Error('請先登入') }
 
+  // dog_members 的 owner 列由資料庫 trigger（dogs_add_owner_member）自動建立
   return await supabase
     .from('dogs')
     .insert({
@@ -57,15 +59,6 @@ export async function createDog(input: {
     })
     .select()
     .single()
-    .then(async (result) => {
-      if (result.error || !result.data) return result
-      await supabase.from('dog_members').insert({
-        dog_id: result.data.id,
-        user_id: userId,
-        role: 'owner'
-      })
-      return result
-    })
 }
 
 export async function updateDogStatus(dogId: string, status: DogStatus) {
@@ -85,24 +78,20 @@ export async function updateDog(
   return await supabase.from('dogs').update(input).eq('id', dogId).select().single()
 }
 
-export async function uploadDogAvatar(dogId: string, file: File) {
-  const ext = file.name.split('.').pop() || 'jpg'
-  const path = `${dogId}/avatar-${Date.now()}.${ext}`
+export async function uploadDogAvatar(dogId: string, original: File) {
+  const file = await compressImage(original, 640)
+  const path = `${dogId}/avatar-${Date.now()}.${fileExtension(file)}`
 
   const { error: uploadErr } = await supabase.storage.from('dog-avatars').upload(path, file, {
     cacheControl: '3600',
+    contentType: file.type || undefined,
     upsert: true
   })
+  // 以前失敗時會存 blob: URL，重新整理或換裝置就壞掉，改為直接回報錯誤
+  if (uploadErr) return { data: null, error: new Error(storageErrorMessage(uploadErr.message)) }
 
-  let avatarUrl: string
-  if (uploadErr) {
-    avatarUrl = URL.createObjectURL(file)
-  } else {
-    const { data: urlData } = supabase.storage.from('dog-avatars').getPublicUrl(path)
-    avatarUrl = urlData.publicUrl
-  }
-
-  return await updateDog(dogId, { avatar_url: avatarUrl })
+  const { data: urlData } = supabase.storage.from('dog-avatars').getPublicUrl(path)
+  return await updateDog(dogId, { avatar_url: urlData.publicUrl })
 }
 
 export function calcAge(birthDate: string | null) {
