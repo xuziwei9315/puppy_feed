@@ -1,98 +1,93 @@
 ## Doggo Life（PWA）
 
-以手機為主要使用情境的 Web App（PWA），記錄狗狗的生活：遛狗、吃飯、排泄、就醫與疫苗，並且可以邀請家人朋友一起「共同扶養」。
+全家一起記錄狗狗生活的手機 Web App（PWA）。**一個家庭共養一隻狗**：第一位家人建立狗狗，其他家人用邀請碼加入，誰餵了、誰遛了、便便正不正常，大家都看得到。
+
+## 功能
+
+- **今日餵食**：拍照或快速記一筆；顯示今天餵了幾次、上次是誰餵的；兩小時內有人餵過會先提醒，避免重複餵
+- **遛狗**：計時器 + GPS 路線（OpenStreetMap 底圖、距離計算）、手動補登；首頁顯示「爸爸正在遛狗」
+- **健康**：便便（含狀況）/ 尿尿計數、就醫紀錄、疫苗與用藥到期提醒
+- **家人**：邀請碼 / 分享連結加入、主人可更換邀請碼與移除家人、家人可自行退出；每筆紀錄都顯示是誰記的
+- **推播**：疫苗快到期、晚上還沒人記錄餵食時，即使沒開 App 也會通知全家（Web Push）
+- **帳號**：帳號密碼註冊（有頻率限制）、救援碼重設密碼（用帳號名稱註冊也能用）、信箱重設密碼
+- **統計**：本週排泄、遛狗次數 / 分鐘 / 距離、本月就醫次數
 
 ## 專案結構
 
 - `apps/web`：React + Vite（PWA 前端，直接透過 Supabase client 讀寫資料，權限由 RLS 把關）
-- `apps/api`：Next.js（後端 API：帳號註冊、食物照片 AI 辨識）
-- `supabase/migrations`：資料庫 schema、RLS policy、Storage bucket
+- `apps/api`：Next.js（註冊、救援碼、食物照片 AI 辨識、推播與每日排程）
+- `supabase/migrations`：資料庫 schema、RLS policy、Storage bucket、RPC
 - `supabase/functions/auth-signup`：註冊用 Edge Function（可取代 `apps/api` 的註冊 API）
+- `supabase/tests`：資料庫權限測試；`scripts/`：示範資料與端到端測試
 
-## 開發前置
+## 本機開發（推薦：本機 Supabase）
 
-- Node.js 20+
-- 一個 Supabase 專案（免費方案即可）
-- 選用：[Supabase CLI](https://supabase.com/docs/guides/cli)，用來套用 migration 與部署 Edge Function
+需要 Node.js 20+ 與 Docker。
 
-## 1. 建立資料庫
+```bash
+npm install
+npx supabase start          # 第一次會下載映像檔；會自動套用所有 migration
+npx supabase status -o env  # 取得 API_URL / ANON_KEY / SERVICE_ROLE_KEY
+```
 
-用 Supabase CLI 套用全部 migration：
+把上面的值填進 `apps/web/.env` 與 `apps/api/.env`（參考各自的 `.env.example`），然後：
+
+```bash
+npm run dev          # 前端 http://localhost:5173、後端 http://localhost:3001
+npm run seed:demo    # 建立示範家庭（只能對本機 Supabase 執行）
+```
+
+示範帳號 `mom`（主人）、`dad`（家人）、`kid`（還沒加入，可以試邀請碼），密碼寫在 `scripts/seed-demo.mjs` 開頭。本機 Supabase 後台：http://127.0.0.1:54323
+
+手機測試：用終端顯示的 `Network` 連結開啟。GPS、通知、推播在手機上需要 HTTPS（或 localhost）。
+
+## 測試
+
+```bash
+npm run test:db    # 資料庫權限測試：PGlite 跑全部 migration，模擬多位使用者驗證 RLS / RPC（不需要 Docker）
+npm run test:e2e   # 端到端測試：打本機的 Supabase 與 apps/api（需要先 supabase start、seed:demo、dev:api）
+npm run build:web && npm run lint:web && npm run build:api
+```
+
+## 部署到正式環境
+
+### 1. Supabase
 
 ```bash
 supabase link --project-ref <你的 project ref>
 supabase db push
+supabase functions deploy auth-signup   # 選用
 ```
 
-或在 Supabase Dashboard → SQL Editor 依檔名順序貼上 `supabase/migrations/*.sql` 執行。
+> 如果正式資料庫已經手動建過表、或已套用過部分 migration，`20260701000000_init_schema.sql` 的時間比較早，需要 `supabase db push --include-all`。套用前請先比對既有的 policy，避免重複的寬鬆 policy 讓權限失效。
 
-Migration 會建立：
+### 2. 後端 `apps/api`（Vercel）
+
+- Root Directory 設為 `apps/api`，環境變數照 `apps/api/.env.example`
+- 推播：`npx web-push generate-vapid-keys` 產生 `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`，再設定 `CRON_SECRET`
+- `apps/api/vercel.json` 已設定每天 UTC 11:00（台灣 19:00）執行 `/api/cron/reminders`
+
+### 3. 前端 `apps/web`
+
+- `npm run build:web`，把 `apps/web/dist` 部署到任何靜態主機（需設定 SPA fallback 到 `index.html`）
+- `VITE_API_BASE_URL`、`VITE_APP_URL` 改成正式網址；Supabase → Authentication → URL Configuration 加入前端網址
+
+## 資料庫重點
 
 | 項目 | 說明 |
 | --- | --- |
-| `profiles` | 顯示名稱（註冊時由 trigger 自動建立） |
-| `dogs` / `dog_members` | 狗狗與成員（建立狗狗時由 trigger 自動加為主人） |
-| `caretaker_requests` | 共同扶養申請；批准用 `approve_caretaker_request()` RPC 一次完成 |
-| `walks` | 遛狗紀錄與 GPS 路線 |
-| `food_records` | 食物照片與辨識結果 |
-| `potty_logs` / `vet_visits` / `health_schedules` | 排泄、就醫、疫苗與用藥提醒 |
-| Storage `food-images` / `dog-avatars` | 公開讀取，只有該狗狗的成員能上傳（上限 5MB） |
+| `dogs` / `dog_members` | 一隻狗 + 家人；建立狗狗時 trigger 自動加主人；每個帳號只能屬於一隻狗 |
+| `join_dog_with_code()` / `regenerate_invite_code()` | 邀請碼加入 / 主人更換邀請碼 |
+| `walks` / `food_records` / `potty_logs` / `vet_visits` / `health_schedules` | 各種紀錄，只有家人看得到 |
+| `push_subscriptions` / `push_sent` | 推播訂閱與去重 |
+| `account_recovery` | 救援碼雜湊（只有後端碰得到） |
+| `signup_attempts` | 註冊 / 重設密碼的頻率限制 |
+| Storage `food-images` / `dog-avatars` | 公開讀取；只有該狗狗的家人能上傳；限圖片、5MB |
 
-權限規則摘要：
+權限摘要：外人看不到任何狗狗與紀錄；家人可以新增、修正健康紀錄；遛狗、餵食紀錄只有本人或主人能刪；只有主人能移除家人、更換邀請碼、刪除狗狗。
 
-- 所有登入者都看得到狗狗清單（「加入狗狗」頁需要），但紀錄只有成員看得到
-- 成員可以新增、修正彼此的健康紀錄；遛狗、食物紀錄只有本人或主人能刪
-- 主人可以移除共同扶養者、刪除狗狗；共同扶養者可以自行退出
-- 申請者可以撤回尚未審核的申請
+> 頻率限制以 `x-forwarded-for` 判斷 IP。部署在 Vercel / Supabase 時這個標頭由平台設定；若自架在沒有反向代理的環境，請在代理層覆寫這個標頭。
 
-## 2. 環境變數
+## 帳號說明
 
-```bash
-cp apps/web/.env.example apps/web/.env
-cp apps/api/.env.example apps/api/.env
-```
-
-- `apps/web/.env`：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`（Dashboard → Project Settings → API）
-- `apps/api/.env`：`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`
-- 選填 `OPENAI_API_KEY`：設定後食物辨識改用 AI；沒設定時前端會用照片色調做簡易判斷
-
-> `SUPABASE_SERVICE_ROLE_KEY` 只能放在後端，不能放進 `apps/web`。
-
-## 3. 開始開發
-
-```bash
-npm install
-npm run dev
-```
-
-- 前端：`http://localhost:5173`（若被佔用會自動換埠）
-- 後端：`http://localhost:3001/api/health`
-
-手機測試：用終端顯示的 `Network` 連結（例如 `http://你的IP:5173/`）開啟。GPS 與通知在手機上需要 HTTPS（或 localhost）才能使用。
-
-### 註冊服務
-
-前端註冊時會先呼叫 Supabase Edge Function `auth-signup`，不存在時改打 `apps/api` 的 `/api/auth/signup`。若只想用 Edge Function：
-
-```bash
-supabase functions deploy auth-signup
-```
-
-帳號可以是使用者名稱或信箱；純使用者名稱會轉成 `<名稱>@doggo.local` 存在 Supabase Auth，所以「忘記密碼」只適用於用真實信箱註冊的帳號。
-
-## 功能一覽
-
-- 帳號：帳號密碼註冊（圖形驗證碼）、登入、修改密碼與顯示名稱、信箱重設密碼
-- 狗狗：新增、編輯資料與頭貼、目前狀態（睡覺 / 發呆 / 玩耍）、多隻狗切換
-- 共同扶養：瀏覽並申請加入、主人批准 / 拒絕、撤回申請、移除成員、自行退出
-- 遛狗：計時器 + GPS 路線（中途重新整理會接續）、距離計算、手動補登、路線圖、備註
-- 食物：拍照上傳（自動縮圖）、AI 或色調辨識、依日期瀏覽、刪除
-- 健康：便便（含狀況）/ 尿尿計數、就醫紀錄、疫苗與用藥到期提醒（首頁提示 + 瀏覽器通知）
-- 統計：本週排泄、遛狗次數 / 分鐘 / 距離、本月就醫次數
-- 新手引導：首頁顯示待完成的步驟
-
-## 部署
-
-- 前端：`npm run build:web`，把 `apps/web/dist` 部署到任何靜態主機（需設定 SPA fallback 到 `index.html`）
-- 後端：`apps/api` 可直接部署到 Vercel（Root Directory 設為 `apps/api`）
-- 部署後記得把前端的 `VITE_API_BASE_URL`、`VITE_APP_URL` 改成正式網址，並在 Supabase → Authentication → URL Configuration 加入前端網址
+帳號可以是使用者名稱或信箱；純使用者名稱會轉成 `<名稱>@doggo.local` 存在 Supabase Auth，收不到信，所以請到「帳號設定」產生救援碼保存。

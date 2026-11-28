@@ -2,18 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin'
 import { allowAttempt, clientIp } from '../../../../lib/rateLimit'
-
-function accountToEmail(account: string) {
-  const trimmed = account.trim().toLowerCase()
-  if (trimmed.includes('@')) return trimmed
-  return `${trimmed}@doggo.local`
-}
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
-}
+import { accountToEmail, corsHeaders } from '../../../../lib/auth'
 
 const bodySchema = z.object({
   account: z.string().trim().min(2).max(64),
