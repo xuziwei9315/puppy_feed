@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
 import { useToast } from '../components/ToastProvider'
 import DogSwitcher from '../components/DogSwitcher'
 import { useFamilyDog } from '../lib/useFamilyDog'
@@ -18,7 +19,6 @@ import {
   fetchTodayPottyLogs,
   fetchVetVisits,
   formatDate,
-  removeLastPottyLog,
   toLocalDateString,
   updatePottyLog,
   updateVetVisit,
@@ -33,6 +33,7 @@ const SCHEDULE_TYPES: HealthScheduleType[] = ['combo_11', 'rabies', 'heartworm',
 
 export default function HealthPage() {
   const { showToast } = useToast()
+  const confirm = useConfirm()
   const { dogs, dog, dogId: activeDogId, loaded, nameOf, switchDog } = useFamilyDog()
   const [poopCount, setPoopCount] = useState(0)
   const [peeCount, setPeeCount] = useState(0)
@@ -110,8 +111,22 @@ export default function HealthPage() {
 
   async function onRemovePotty(type: 'poop' | 'pee') {
     if (!activeDogId) return
+    // 今天的紀錄已依時間新到舊排序，-1 就是刪掉最新那筆
+    const last = pottyLogs.find((l) => l.log_type === type)
+    if (!last) {
+      showToast('今天還沒有紀錄可以減少')
+      return
+    }
+    const label = type === 'poop' ? '便便' : '尿尿'
+    const ok = await confirm({
+      title: `${label} -1？`,
+      message: `會刪掉今天 ${shortTime(last.recorded_at)} 由${nameOf(last.user_id)}記的那筆${label}紀錄。`,
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
-    const { error } = await removeLastPottyLog(activeDogId, type)
+    const { error } = await deletePottyLog(last.id)
     setBusy(false)
     if (error) {
       showToast(error.message)
@@ -177,7 +192,13 @@ export default function HealthPage() {
   }
 
   async function onDeleteVet(id: string) {
-    if (!confirm('確定刪除此就醫紀錄？')) return
+    const ok = await confirm({
+      title: '刪除這筆就醫紀錄？',
+      message: '刪除後無法復原。',
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deleteVetVisit(id)
     setBusy(false)
@@ -220,7 +241,13 @@ export default function HealthPage() {
   }
 
   async function onDeletePotty(id: string) {
-    if (!confirm('確定刪除這筆紀錄？')) return
+    const ok = await confirm({
+      title: '刪除這筆排泄紀錄？',
+      message: '刪除後無法復原。',
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deletePottyLog(id)
     setBusy(false)

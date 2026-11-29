@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { signOut } from '../lib/auth'
+import { useConfirm } from './ConfirmProvider'
 
 type Props = {
   children: React.ReactNode
@@ -16,9 +17,17 @@ const NAV_ITEMS = [
 
 export default function AppShell({ children }: Props) {
   const routeLocation = useLocation()
+  const confirm = useConfirm()
   const isMoreSection = MORE_SECTION.some((p) => routeLocation.pathname.startsWith(p))
 
   async function onLogout() {
+    const ok = await confirm({
+      title: '確定要登出嗎？',
+      message: '登出後要重新輸入帳號密碼才能使用。只會登出這台裝置。',
+      confirmLabel: '登出',
+      danger: true
+    })
+    if (!ok) return
     await signOut()
     window.location.href = '/login'
   }

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
 import DogSwitcher from '../components/DogSwitcher'
 import RecordRow, { RecordActions } from '../components/RecordRow'
 import WalkMap from '../components/WalkMap'
@@ -17,6 +18,7 @@ function minutesOf(w: Walk) {
 
 export default function WalkHistoryPage() {
   const { showToast } = useToast()
+  const confirm = useConfirm()
   const { dogs, dog, dogId, loaded, isOwner, myUserId, nameOf, switchDog } = useFamilyDog()
   const [walks, setWalks] = useState<Walk[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
@@ -65,7 +67,14 @@ export default function WalkHistoryPage() {
   }
 
   async function onDelete(w: Walk) {
-    if (!confirm('確定刪除這筆遛狗紀錄？')) return
+    const mins = minutesOf(w)
+    const ok = await confirm({
+      title: '刪除這筆遛狗紀錄？',
+      message: `${shortTime(w.started_at)}${mins !== null ? `・${mins} 分鐘` : ''}，連同路線一起刪除，無法復原。`,
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deleteWalk(w.id)
     setBusy(false)

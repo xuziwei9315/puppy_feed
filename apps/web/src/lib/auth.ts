@@ -126,8 +126,9 @@ export async function fetchDisplayName() {
   return data?.display_name ?? null
 }
 
+/** 只登出這台裝置；預設的 global 會把同帳號在其他手機、平板上也一起登出 */
 export async function signOut() {
-  return await supabase.auth.signOut()
+  return await supabase.auth.signOut({ scope: 'local' })
 }
 
 export const PENDING_SIGNUP_KEY = 'doggo_pending_signup'

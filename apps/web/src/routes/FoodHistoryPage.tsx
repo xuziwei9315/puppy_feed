@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
 import DogSwitcher from '../components/DogSwitcher'
 import PhotoModal from '../components/PhotoModal'
 import RecordRow, { RecordActions } from '../components/RecordRow'
@@ -12,6 +13,7 @@ import type { FoodRecord } from '../types/database'
 
 export default function FoodHistoryPage() {
   const { showToast } = useToast()
+  const confirm = useConfirm()
   const { dogs, dog, dogId, loaded, isOwner, myUserId, nameOf, switchDog } = useFamilyDog()
   const [records, setRecords] = useState<FoodRecord[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
@@ -58,7 +60,13 @@ export default function FoodHistoryPage() {
   }
 
   async function onDelete(r: FoodRecord) {
-    if (!confirm('確定刪除這筆餵食紀錄？')) return
+    const ok = await confirm({
+      title: '刪除這筆餵食紀錄？',
+      message: `${shortTime(r.recorded_at)} ${feedingTitle(r)}，刪除後無法復原。`,
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deleteFoodRecord(r)
     setBusy(false)

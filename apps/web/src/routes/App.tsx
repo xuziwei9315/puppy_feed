@@ -23,13 +23,23 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true
+    // 離線或網路不穩時換不到新 token，supabase 會回傳 session: null 但仍保留登入資料；
+    // 這種情況不能把人踢回登入頁，等網路恢復會自動換新。只有手動登出或 token 被撤銷才算登出。
+    const hasStoredSession = () => {
+      try {
+        return Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k))
+      } catch {
+        return false
+      }
+    }
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted) return
-      setAuthed(!!data.session)
+      setAuthed(!!data.session || hasStoredSession())
       setLoading(false)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthed(!!session)
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session) setAuthed(true)
+      else if (event === 'SIGNED_OUT' || !hasStoredSession()) setAuthed(false)
     })
     return () => {
       mounted = false

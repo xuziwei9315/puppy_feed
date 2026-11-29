@@ -139,24 +139,6 @@ export async function deleteVetVisit(visitId: string) {
   return { error }
 }
 
-export async function removeLastPottyLog(dogId: string, logType: PottyType) {
-  const { data, error: fetchErr } = await supabase
-    .from('potty_logs')
-    .select('id')
-    .eq('dog_id', dogId)
-    .eq('log_type', logType)
-    .gte('recorded_at', todayStartIso())
-    .order('recorded_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  if (fetchErr) return { error: fetchErr }
-  if (!data) return { error: new Error('今日尚無紀錄可減少') }
-
-  const { error } = await supabase.from('potty_logs').delete().eq('id', data.id)
-  return { error }
-}
-
 export async function fetchVetVisits(dogId: string) {
   return await supabase
     .from('vet_visits')

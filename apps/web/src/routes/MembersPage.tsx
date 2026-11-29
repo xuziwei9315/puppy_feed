@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
 import DogSwitcher from '../components/DogSwitcher'
 import { useToast } from '../components/ToastProvider'
 import {
@@ -16,6 +17,7 @@ import { useFamilyDog } from '../lib/useFamilyDog'
 export default function MembersPage() {
   const nav = useNavigate()
   const { showToast } = useToast()
+  const confirm = useConfirm()
   const { dogs, dog, dogId, loaded, isOwner, members, myUserId, reload, reloadMembers, switchDog, replaceDog } =
     useFamilyDog()
   const [busy, setBusy] = useState(false)
@@ -44,7 +46,12 @@ export default function MembersPage() {
 
   async function onRegenerate() {
     if (!dog) return
-    if (!confirm('更換後舊的邀請碼立刻失效（已加入的家人不受影響），確定更換？')) return
+    const ok = await confirm({
+      title: '更換邀請碼？',
+      message: '舊的邀請碼會立刻失效，已經加入的家人不受影響。',
+      confirmLabel: '更換'
+    })
+    if (!ok) return
     setBusy(true)
     const { code, error } = await regenerateInviteCode(dog.id)
     setBusy(false)
@@ -56,7 +63,13 @@ export default function MembersPage() {
   }
 
   async function onRemove(member: DogMemberRow) {
-    if (!confirm(`確定移除 ${member.display_name || '這位家人'}？他之前記的紀錄會保留。`)) return
+    const ok = await confirm({
+      title: `移除${member.display_name || '這位家人'}？`,
+      message: '對方之前記的紀錄會保留，之後要用邀請碼才能重新加入。',
+      confirmLabel: '移除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await removeDogMember(member.id)
     setBusy(false)
@@ -69,7 +82,13 @@ export default function MembersPage() {
 
   async function onLeave() {
     if (!dog) return
-    if (!confirm(`確定退出${dog.name}的家庭？之後需要邀請碼才能重新加入。`)) return
+    const ok = await confirm({
+      title: `退出${dog.name}的家庭？`,
+      message: '退出後就看不到紀錄了，之後要用邀請碼才能重新加入。',
+      confirmLabel: '退出',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await leaveDog(dog.id)
     setBusy(false)
@@ -83,12 +102,14 @@ export default function MembersPage() {
 
   async function onDeleteDog() {
     if (!dog) return
-    const typed = prompt(`刪除後所有遛狗、餵食、健康紀錄都會消失，且無法復原。\n請輸入「${dog.name}」確認刪除：`)
-    if (typed === null) return
-    if (typed.trim() !== dog.name) {
-      showToast('名字不符，已取消')
-      return
-    }
+    const ok = await confirm({
+      title: `刪除${dog.name}？`,
+      message: `所有遛狗、餵食、健康紀錄都會一起消失，家人也看不到了，無法復原。\n請輸入「${dog.name}」確認。`,
+      confirmLabel: '永久刪除',
+      danger: true,
+      requireText: dog.name
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deleteDog(dog.id)
     setBusy(false)

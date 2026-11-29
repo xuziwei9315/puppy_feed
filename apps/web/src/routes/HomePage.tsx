@@ -5,6 +5,7 @@ import DogProfileCard from '../components/DogProfileCard'
 import DogSwitcher from '../components/DogSwitcher'
 import OnboardingBanner from '../components/OnboardingBanner'
 import ReminderBanner from '../components/ReminderBanner'
+import { useConfirm } from '../components/ConfirmProvider'
 import { useToast } from '../components/ToastProvider'
 import { updateDogStatus } from '../lib/dogs'
 import { clearWatch, requestLocationPermission, watchRoute } from '../lib/geolocation'
@@ -44,6 +45,7 @@ const RECENT_FEED_MINUTES = 120
 
 export default function HomePage() {
   const { showToast } = useToast()
+  const confirm = useConfirm()
   const { dogs, dog, dogId, loaded, myUserId, nameOf, switchDog, replaceDog } = useFamilyDog()
 
   const [todayFeeds, setTodayFeeds] = useState<FoodRecord[]>([])
@@ -216,11 +218,22 @@ export default function HomePage() {
     if (!dog) return
     if (familyWalks.length > 0) {
       const who = nameOf(familyWalks[0].user_id)
-      if (!confirm(`${who} 正在遛 ${dog.name}，你也要開始記錄嗎？`)) return
+      const ok = await confirm({
+        title: `${who}正在遛${dog.name}`,
+        message: '你也要開始記錄一筆遛狗嗎？',
+        confirmLabel: '也要記錄'
+      })
+      if (!ok) return
     }
+    const wantGps = await confirm({
+      title: '要記錄路線嗎？',
+      message: '開啟定位就能在遛狗紀錄裡看到走過的路線和距離。',
+      confirmLabel: '開啟定位',
+      cancelLabel: '只記時間'
+    })
     setBusy(true)
     let gps = false
-    if (confirm('要開啟定位來記錄路線嗎？')) {
+    if (wantGps) {
       gps = await requestLocationPermission()
       if (!gps) showToast('無法取得定位，仍會記錄時間')
     }
@@ -240,9 +253,27 @@ export default function HomePage() {
   async function onEndWalk() {
     if (!activeWalkId) return
     const walkId = activeWalkId
-    const tooShort = startedAt !== null && Date.now() - startedAt < 60000
-    // 不到 1 分鐘多半是按錯，問一下要不要留
-    const keep = !tooShort || confirm('這次遛狗不到 1 分鐘，要保留這筆紀錄嗎？')
+    const elapsedMin = startedAt !== null ? Math.floor((Date.now() - startedAt) / 60000) : null
+    const tooShort = elapsedMin !== null && elapsedMin < 1
+    // 按「繼續遛」或點旁邊都只是關掉視窗，不會誤刪或誤結束
+    const ok = await confirm(
+      tooShort
+        ? {
+            title: '不到 1 分鐘，要取消這次遛狗嗎？',
+            message: '多半是按錯了，取消就不會留下紀錄。',
+            confirmLabel: '取消這次',
+            cancelLabel: '繼續遛',
+            danger: true
+          }
+        : {
+            title: '結束遛狗？',
+            message: elapsedMin !== null ? `已經遛了 ${elapsedMin} 分鐘。` : undefined,
+            confirmLabel: '結束並儲存',
+            cancelLabel: '繼續遛'
+          }
+    )
+    if (!ok) return
+    const keep = !tooShort
     setBusy(true)
     stopGpsWatch()
     const { error } = keep ? await endWalk(walkId, routePointsRef.current) : await deleteWalk(walkId)
@@ -295,11 +326,15 @@ export default function HomePage() {
   }
 
   /** 最近才有人餵過時先確認，避免重複餵 */
-  function confirmNotRecentlyFed() {
+  async function confirmNotRecentlyFed() {
     if (!lastFeed || !dog) return true
     const mins = minutesSince(lastFeed.recorded_at)
     if (mins >= RECENT_FEED_MINUTES) return true
-    return confirm(`${nameOf(lastFeed.user_id)} ${formatAgo(lastFeed.recorded_at)}才餵過${dog.name}，確定要再記一筆嗎？`)
+    return await confirm({
+      title: `${dog.name}${formatAgo(lastFeed.recorded_at)}才吃過`,
+      message: `${nameOf(lastFeed.user_id)}已經記過一筆了，確定要再記一筆嗎？`,
+      confirmLabel: '再記一筆'
+    })
   }
 
   async function onQuickFeed() {
@@ -409,8 +444,8 @@ export default function HomePage() {
           <div className="row" style={{ marginTop: 10 }}>
             <button
               className="btn"
-              onClick={() => {
-                if (showQuickFeed || confirmNotRecentlyFed()) setShowQuickFeed(!showQuickFeed)
+              onClick={async () => {
+                if (showQuickFeed || (await confirmNotRecentlyFed())) setShowQuickFeed(!showQuickFeed)
               }}
               disabled={busy}
             >
@@ -418,8 +453,8 @@ export default function HomePage() {
             </button>
             <button
               className="btn secondary"
-              onClick={() => {
-                if (confirmNotRecentlyFed()) fileInputRef.current?.click()
+              onClick={async () => {
+                if (await confirmNotRecentlyFed()) fileInputRef.current?.click()
               }}
               disabled={busy}
             >

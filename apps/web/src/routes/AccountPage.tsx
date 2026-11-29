@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
 import { useToast } from '../components/ToastProvider'
 import { createRecoveryCode, fetchRecoveryStatus } from '../lib/api'
 import { fetchAccountLabel, fetchDisplayName, fetchUserEmail, updateDisplayName, updatePassword } from '../lib/auth'
@@ -18,6 +19,7 @@ const PUSH_HINT: Record<PushState, string> = {
 
 export default function AccountPage() {
   const { showToast } = useToast()
+  const ask = useConfirm()
   const [email, setEmail] = useState('')
   const [accountLabel, setAccountLabel] = useState('')
   const [displayName, setDisplayName] = useState('')
@@ -57,6 +59,12 @@ export default function AccountPage() {
       showToast('兩次密碼不一致')
       return
     }
+    const ok = await ask({
+      title: '更新密碼？',
+      message: '這台裝置會保持登入；其他裝置可能需要用新密碼重新登入。',
+      confirmLabel: '更新密碼'
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await updatePassword(password)
     setBusy(false)
@@ -69,7 +77,14 @@ export default function AccountPage() {
   }
 
   async function onCreateRecovery() {
-    if (recoveryAt && !window.confirm('重新產生後，舊的救援碼會失效，確定嗎？')) return
+    if (recoveryAt) {
+      const ok = await ask({
+        title: '重新產生救援碼？',
+        message: '舊的救援碼會立刻失效，記得把新的那組抄下來。',
+        confirmLabel: '重新產生'
+      })
+      if (!ok) return
+    }
     setBusy(true)
     const { code, error } = await createRecoveryCode()
     setBusy(false)
@@ -92,6 +107,15 @@ export default function AccountPage() {
   }
 
   async function onTogglePush() {
+    if (pushState === 'on') {
+      const ok = await ask({
+        title: '關閉推播？',
+        message: '關閉後，疫苗到期、晚上還沒餵食時就不會通知這台裝置。',
+        confirmLabel: '關閉推播',
+        danger: true
+      })
+      if (!ok) return
+    }
     setBusy(true)
     if (pushState === 'on') {
       await disablePush()
