@@ -175,13 +175,27 @@ try {
     body: JSON.stringify({ account: outsiderName, code, password: 'e2e-new-pass' })
   })
   check('救援碼重設密碼', rec1.status === 200, String(rec1.status))
-  await login(outsiderName, 'e2e-new-pass').then(
-    () => check('新密碼可以登入', true),
-    (e) => check('新密碼可以登入', false, e.message)
+  const refreshed = await out.c.auth.refreshSession()
+  check('重設密碼後舊裝置的登入失效', !!refreshed.error && !refreshed.data.session, refreshed.error?.message ?? 'refresh succeeded')
+  const out2 = await login(outsiderName, 'e2e-new-pass').then(
+    (r) => (check('新密碼可以登入', true), r),
+    (e) => (check('新密碼可以登入', false, e.message), null)
+  )
+
+  // --- 邀請碼格式（密碼學亂數產生，8 碼、不含易混淆字元）---
+  const { data: codes } = await admin.rpc('generate_invite_code').then(async (first) => {
+    const list = [first.data]
+    for (let i = 0; i < 49; i++) list.push((await admin.rpc('generate_invite_code')).data)
+    return { data: list }
+  })
+  check(
+    '邀請碼 8 碼且不重複',
+    codes.every((c) => /^[A-HJ-KM-NP-Z2-9]{8}$/.test(c ?? '')) && new Set(codes).size === codes.length,
+    codes.slice(0, 3).join(',')
   )
 
   // --- 退出 ---
-  const leave = await out.c.from('dog_members').delete().eq('user_id', out.user.id).select('id')
+  const leave = await (out2 ?? out).c.from('dog_members').delete().eq('user_id', out.user.id).select('id')
   check('家人自行退出', (leave.data ?? []).length === 1)
 
   // --- 註冊頻率限制（同一個假 IP；前面成功註冊 + 重複註冊共計 2 次，格式錯誤不計）---

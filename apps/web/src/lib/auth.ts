@@ -1,3 +1,4 @@
+import { disablePush } from './push'
 import { supabase } from './supabase'
 import { registerAccount } from './api'
 
@@ -126,8 +127,24 @@ export async function fetchDisplayName() {
   return data?.display_name ?? null
 }
 
-/** 只登出這台裝置；預設的 global 會把同帳號在其他手機、平板上也一起登出 */
+/**
+ * 只登出這台裝置；預設的 global 會把同帳號在其他手機、平板上也一起登出。
+ * 登出前先取消這台裝置的推播（否則登出後還會收到狗狗的提醒），
+ * 並清掉這台裝置記住的個人狀態，下一個登入的家人才不會沿用。
+ */
 export async function signOut() {
+  try {
+    await disablePush()
+  } catch {
+    // 推播取消失敗不影響登出
+  }
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('doggo_')) localStorage.removeItem(key)
+    }
+  } catch {
+    // localStorage 不能用就略過
+  }
   return await supabase.auth.signOut({ scope: 'local' })
 }
 

@@ -18,8 +18,10 @@ export async function allowAttempt(key: string, perKey: number, global: number) 
     p_global: global
   })
   if (error) {
-    console.warn('[rate-limit] record_signup_attempt 失敗，暫時放行：', error.message)
-    return true
+    // 只有「migration 還沒套用、找不到函式」才放行；其他錯誤一律擋下，避免限流失效被暴力嘗試
+    const missing = error.code === 'PGRST202' || error.code === '42883'
+    console.warn(`[rate-limit] record_signup_attempt 失敗（${error.code}），${missing ? '函式不存在，暫時放行' : '暫時拒絕'}：`, error.message)
+    return missing
   }
   return data === true
 }

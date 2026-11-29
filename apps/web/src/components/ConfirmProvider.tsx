@@ -26,7 +26,11 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const confirm = useCallback<ConfirmFn>((options) => {
     return new Promise<boolean>((resolve) => {
       setTyped('')
-      setPending({ ...options, resolve })
+      // 已經有視窗開著時，舊的當作取消，避免呼叫端永遠等不到結果
+      setPending((prev) => {
+        prev?.resolve(false)
+        return { ...options, resolve }
+      })
     })
   }, [])
 

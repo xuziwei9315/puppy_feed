@@ -94,12 +94,15 @@ export async function GET(req: Request) {
       skipped++
       continue
     }
-    sent += await sendToUsers(familyOf.get(job.dogId) ?? [], {
+    const delivered = await sendToUsers(familyOf.get(job.dogId) ?? [], {
       title: job.title,
       body: job.body,
       url: job.url,
       tag: job.tag
     })
+    // 一則都沒送到（推播服務暫時故障、或還沒有人開推播）就釋放去重 key，重跑時可以再送
+    if (delivered === 0) await admin.from('push_sent').delete().eq('key', job.key)
+    sent += delivered
   }
 
   // 清掉一個月前的去重紀錄

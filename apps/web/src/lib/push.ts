@@ -35,6 +35,8 @@ async function fetchPublicKey(): Promise<string | null> {
 
 async function getRegistration() {
   if (!('serviceWorker' in navigator)) return null
+  // 完全沒註冊過 service worker（例如開發模式）就不用等
+  if (!(await navigator.serviceWorker.getRegistration())) return null
   // 開發模式沒有 service worker，ready 會一直等，所以設個上限
   return await Promise.race([
     navigator.serviceWorker.ready,
@@ -51,7 +53,12 @@ export async function getPushState(): Promise<PushState> {
   const reg = await getRegistration()
   if (!reg) return 'unsupported'
   const sub = await reg.pushManager.getSubscription()
-  if (sub) return 'on'
+  if (sub) {
+    // 瀏覽器有訂閱不代表伺服器有：重存一次（冪等），也順便綁定到目前登入的人
+    const { error } = await saveSubscription(sub)
+    if (!error || /fetch|network/i.test(error)) return 'on'
+    return 'off'
+  }
   const key = await fetchPublicKey()
   return key ? 'off' : 'server-off'
 }
@@ -72,6 +79,10 @@ export async function enablePush(): Promise<{ error: string | null }> {
       applicationServerKey: base64UrlToUint8Array(key)
     })
   }
+  return await saveSubscription(sub)
+}
+
+async function saveSubscription(sub: PushSubscription): Promise<{ error: string | null }> {
   const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return { error: '訂閱資料不完整' }
 

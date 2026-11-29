@@ -46,5 +46,8 @@ export async function POST(req: Request) {
   if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500, headers: corsHeaders })
 
   await admin.from('account_recovery').delete().eq('user_id', row.user_id)
+  // 密碼重設後，其他裝置上的舊登入全部失效（例如手機遺失時）
+  const { error: revokeErr } = await admin.rpc('revoke_user_sessions', { p_user_id: row.user_id })
+  if (revokeErr) console.warn('[recover] 撤銷舊登入失敗：', revokeErr.message)
   return NextResponse.json({ ok: true }, { headers: corsHeaders })
 }
