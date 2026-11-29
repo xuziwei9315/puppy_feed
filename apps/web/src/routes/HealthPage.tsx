@@ -13,7 +13,6 @@ import {
   daysUntil,
   deletePottyLog,
   deleteVetVisit,
-  dueLabel,
   fetchHealthSchedules,
   fetchPottyHistory,
   fetchTodayPottyLogs,
@@ -50,6 +49,7 @@ export default function HealthPage() {
   const [visitNotes, setVisitNotes] = useState('')
 
   const [editingSchedule, setEditingSchedule] = useState<HealthScheduleType | null>(null)
+  const [showAllHistory, setShowAllHistory] = useState(false)
   const [lastDate, setLastDate] = useState('')
   const [nextDueDate, setNextDueDate] = useState('')
   const [scheduleNotes, setScheduleNotes] = useState('')
@@ -225,16 +225,19 @@ export default function HealthPage() {
 
   return (
     <AppShell>
-      <div className="card accented accent-health">
-        <h1 className="title title-with-icon"><span className="title-icon">🩺</span>{dog ? `${dog.name}的健康` : '健康'}</h1>
-        {dog ? (
-          <DogSwitcher dogs={dogs} dogId={activeDogId} onChange={switchDog} />
-        ) : loaded ? (
-          <div className="muted" style={{ marginTop: 8 }}>
-            請先到「更多」建立狗狗，或用邀請碼加入家人的狗狗
-          </div>
-        ) : null}
-      </div>
+      {/* 只有一隻狗時不需要頁首卡片；沒有狗或舊帳號有多隻狗時才顯示 */}
+      {loaded && (!dog || dogs.length > 1) ? (
+        <div className="card">
+          <h1 className="title title-with-icon"><span className="title-icon">🩺</span>健康</h1>
+          {dog ? (
+            <DogSwitcher dogs={dogs} dogId={activeDogId} onChange={switchDog} />
+          ) : (
+            <div className="muted" style={{ marginTop: 8 }}>
+              請先到「更多」建立狗狗，或用邀請碼加入家人的狗狗
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {activeDogId ? (
         <div className="card accented accent-health">
@@ -371,7 +374,7 @@ export default function HealthPage() {
       {activeDogId && historyLogs.length > 0 ? (
         <div className="card accented accent-health">
           <h2 className="title title-with-icon"><span className="title-icon">📋</span>排泄歷史</h2>
-          {historyLogs.map((log) => (
+          {(showAllHistory ? historyLogs : historyLogs.slice(0, 5)).map((log) => (
             <div key={log.id} className="health-row">
               <div style={{ flex: 1 }}>
                 <div className="walk-item-title">
@@ -402,15 +405,18 @@ export default function HealthPage() {
               )}
             </div>
           ))}
+          {historyLogs.length > 5 ? (
+            <button className="btn secondary" style={{ width: '100%', marginTop: 12 }} onClick={() => setShowAllHistory(!showAllHistory)}>
+              {showAllHistory ? '收起' : `看全部（${historyLogs.length} 筆）`}
+            </button>
+          ) : null}
         </div>
       ) : null}
 
       {activeDogId ? (
         <div className="card accented accent-health">
           <h2 className="title title-with-icon"><span className="title-icon">💉</span>疫苗與用藥提醒</h2>
-          <p className="muted schedule-intro">
-            記錄每項的施打或給藥日期，到期前會在首頁提醒你。
-          </p>
+          <p className="muted" style={{ margin: '0 0 4px' }}>到期前 7 天會在首頁提醒。</p>
           {SCHEDULE_TYPES.map((type) => {
             const meta = SCHEDULE_HINTS[type]
             const item = scheduleMap.get(type)
@@ -418,16 +424,25 @@ export default function HealthPage() {
             const urgent = days !== null && days <= 7
             const editing = editingSchedule === type
             return (
-              <div key={type} className="schedule-card">
-                <div className="schedule-card-head">
-                  <span className="schedule-icon" aria-hidden>
-                    {meta.icon}
-                  </span>
-                  <div className="schedule-card-titles">
-                    <div className="schedule-title">{SCHEDULE_LABELS[type]}</div>
-                    <div className="schedule-summary">{meta.summary}</div>
+              <div key={type}>
+                <div className="schedule-row">
+                  <span aria-hidden>{meta.icon}</span>
+                  <div className="schedule-row-main">
+                    <div className="schedule-name">{SCHEDULE_LABELS[type]}</div>
+                    <div className="muted">
+                      {item?.next_due_date ? `下次 ${formatDate(item.next_due_date)}` : '尚未填寫'}
+                    </div>
                   </div>
-                  <span className={`pill${urgent ? ' urgent' : ''}`}>{dueLabel(days)}</span>
+                  {item?.next_due_date && days !== null ? (
+                    <span className={`pill${urgent ? ' urgent' : ''}`}>
+                      {days < 0 ? `逾期 ${-days} 天` : days === 0 ? '今天' : `${days} 天後`}
+                    </span>
+                  ) : null}
+                  {!editing ? (
+                    <button className="btn secondary btn-sm" onClick={() => openScheduleEdit(type)}>
+                      {item ? '更新' : '填寫'}
+                    </button>
+                  ) : null}
                 </div>
 
                 {editing ? (
@@ -475,32 +490,7 @@ export default function HealthPage() {
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <>
-                    <div className="schedule-status">
-                      <div className="schedule-status-row">
-                        <span className="schedule-status-label">上次</span>
-                        <span>{item?.last_date ? formatDate(item.last_date) : '尚未填寫'}</span>
-                      </div>
-                      <div className="schedule-status-row">
-                        <span className="schedule-status-label">下次</span>
-                        <span>{item?.next_due_date ? formatDate(item.next_due_date) : '尚未填寫'}</span>
-                      </div>
-                      {item?.notes ? (
-                        <div className="schedule-status-row">
-                          <span className="schedule-status-label">備註</span>
-                          <span>{item.notes}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                    <button
-                      className="btn secondary btn-sm schedule-edit-btn"
-                      onClick={() => openScheduleEdit(type)}
-                    >
-                      {item ? '更新紀錄' : '填寫紀錄'}
-                    </button>
-                  </>
-                )}
+                ) : null}
               </div>
             )
           })}

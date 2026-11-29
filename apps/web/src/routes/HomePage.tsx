@@ -5,7 +5,6 @@ import DogProfileCard from '../components/DogProfileCard'
 import DogSwitcher from '../components/DogSwitcher'
 import OnboardingBanner from '../components/OnboardingBanner'
 import ReminderBanner from '../components/ReminderBanner'
-import StatsCard from '../components/StatsCard'
 import { useToast } from '../components/ToastProvider'
 import { updateDogStatus } from '../lib/dogs'
 import { clearWatch, requestLocationPermission, watchRoute } from '../lib/geolocation'
@@ -377,38 +376,18 @@ export default function HomePage() {
 
           <div className="feed-summary">
             <div className="stat-value">{todayFeeds.length}</div>
-            <div className="muted">
-              今天餵了 {todayFeeds.length} 次
+            <div className="muted feed-last">
               {lastFeed ? (
                 <>
+                  上次 {formatFoodTime(lastFeed.recorded_at)}（{formatAgo(lastFeed.recorded_at)}）・ {nameOf(lastFeed.user_id)}
                   <br />
-                  上次：{formatAgo(lastFeed.recorded_at)}（{formatFoodTime(lastFeed.recorded_at)}）・ {nameOf(lastFeed.user_id)}
+                  {feedingTitle(lastFeed)}
                 </>
-              ) : null}
+              ) : (
+                '今天還沒有人記錄，餵完記一筆，家人就知道吃過了！'
+              )}
             </div>
           </div>
-
-          {lastFeed ? (
-            <Link to="/foods" className="food-preview" style={{ marginTop: 10 }}>
-              {lastFeed.image_url ? (
-                <span className="food-thumb">
-                  <img src={lastFeed.image_url} alt={feedingTitle(lastFeed)} />
-                </span>
-              ) : (
-                <span className="food-thumb food-thumb-icon" aria-hidden>
-                  🍽️
-                </span>
-              )}
-              <div style={{ flex: 1 }}>
-                <div className="food-label">{feedingTitle(lastFeed)}</div>
-                {lastFeed.recognition_detail ? <div className="muted">{lastFeed.recognition_detail}</div> : null}
-              </div>
-            </Link>
-          ) : (
-            <div className="muted" style={{ marginTop: 8 }}>
-              還沒有餵食紀錄，餵完記一筆，家人就知道吃過了！
-            </div>
-          )}
 
           <input
             ref={fileInputRef}
@@ -473,9 +452,11 @@ export default function HomePage() {
               🦮 {nameOf(familyWalks[0].user_id)} 正在遛狗（{formatAgo(familyWalks[0].started_at).replace('前', '')}）
             </div>
           ) : null}
-          <div className="timer-row">
-            <div className="timer-display">{walking ? timerText : '00:00'}</div>
-          </div>
+          {walking ? (
+            <div className="timer-row">
+              <div className="timer-display">{timerText}</div>
+            </div>
+          ) : null}
           {walking ? (
             <div className="muted" style={{ marginTop: 4 }}>
               {gpsOn ? (
@@ -490,10 +471,10 @@ export default function HomePage() {
               )}
             </div>
           ) : null}
-          <div className="row" style={{ marginTop: 12 }}>
+          <div className="row" style={{ marginTop: walking ? 12 : 0 }}>
             {!walking ? (
               <button className="btn" onClick={onStartWalk} disabled={busy}>
-                開始
+                開始遛狗
               </button>
             ) : (
               <button className="btn" onClick={onEndWalk} disabled={busy}>
@@ -522,7 +503,6 @@ export default function HomePage() {
         </div>
       ) : null}
 
-      {dog && pottyStats && walkStats ? <StatsCard potty={pottyStats} walks={walkStats} vetCount={vetCount} /> : null}
     </AppShell>
   )
 }

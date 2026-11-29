@@ -26,11 +26,12 @@ export default function MorePage() {
 
   return (
     <AppShell>
-      <div className="card accented accent-family">
-        <h1 className="title title-with-icon">
-          <span className="title-icon">🐾</span>更多
-        </h1>
-        <p className="muted">{dog ? `${dog.name}的家人、紀錄與帳號設定。` : '建立狗狗，或用邀請碼加入家人的狗狗。'}</p>
+      <div className="card">
+        <div className="section-header">
+          <h1 className="title title-with-icon">
+            <span className="title-icon">🐾</span>更多
+          </h1>
+        </div>
       </div>
 
       {loaded && !dog ? (
