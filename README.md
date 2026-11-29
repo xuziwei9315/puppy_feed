@@ -1,6 +1,48 @@
-## Doggo Life（PWA）
+<p align="center">
+  <img src="apps/web/public/icons/icon-192.png" width="96" height="96" alt="Doggo Life 圖示">
+</p>
 
-全家一起記錄狗狗生活的手機 Web App（PWA）。**一個家庭共養一隻狗**：第一位家人建立狗狗，其他家人用邀請碼加入，誰餵了、誰遛了、便便正不正常，大家都看得到。
+<h1 align="center">Doggo Life</h1>
+
+<p align="center">
+  全家一起記錄狗狗生活的手機 Web App（PWA）<br>
+  誰餵了、誰遛了、便便正不正常，家人打開就知道
+</p>
+
+<p align="center">
+  <img alt="React 18" src="https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white">
+  <img alt="Vite 5" src="https://img.shields.io/badge/Vite-5-646cff?logo=vite&logoColor=white">
+  <img alt="Next.js 14" src="https://img.shields.io/badge/Next.js-14-000000?logo=nextdotjs&logoColor=white">
+  <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Postgres%20%2B%20RLS-3ecf8e?logo=supabase&logoColor=white">
+  <img alt="PWA" src="https://img.shields.io/badge/PWA-可安裝到主畫面-5a0fc8?logo=pwa&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#畫面">畫面</a> ·
+  <a href="#功能">功能</a> ·
+  <a href="#本機開發推薦本機-supabase">本機開發</a> ·
+  <a href="#部署到正式環境">部署</a> ·
+  <a href="https://puppy-feed-api.vercel.app/api/health">後端 API 狀態</a>
+</p>
+
+**一個家庭共養一隻狗**：第一位家人建立狗狗，其他家人用邀請碼加入，所有紀錄全家共享，每筆都看得到是誰記的。
+
+## 畫面
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.jpg" width="240" alt="首頁：狗狗狀態、今日餵食、遛狗"><br><sub>首頁：狀態、今日餵食、遛狗</sub></td>
+    <td align="center"><img src="docs/screenshots/trends.jpg" width="240" alt="這 7 天的餵食與遛狗趨勢"><br><sub>這 7 天的餵食與遛狗</sub></td>
+    <td align="center"><img src="docs/screenshots/health.jpg" width="240" alt="健康：排泄計數、就醫紀錄、排泄歷史"><br><sub>健康：排泄、就醫紀錄</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/foods.jpg" width="240" alt="紀錄分頁：餵食與遛狗切換，依日期分組"><br><sub>紀錄：餵食 / 遛狗，點開可編輯</sub></td>
+    <td align="center"><img src="docs/screenshots/family.jpg" width="240" alt="家人：邀請碼與成員管理"><br><sub>家人：邀請碼、成員管理</sub></td>
+    <td align="center"><img src="docs/screenshots/confirm.jpg" width="240" alt="移除家人前的確認視窗"><br><sub>危險動作都會先確認</sub></td>
+  </tr>
+</table>
+
+<sub>截圖使用 `npm run seed:demo` 建立的示範資料。</sub>
 
 ## 功能
 
@@ -10,7 +52,10 @@
 - **家人**：邀請碼 / 分享連結加入、主人可更換邀請碼與移除家人、家人可自行退出；每筆紀錄都顯示是誰記的
 - **推播**：疫苗快到期、晚上還沒人記錄餵食時，即使沒開 App 也會通知全家（Web Push）
 - **帳號**：帳號密碼註冊（有頻率限制）、救援碼重設密碼（用帳號名稱註冊也能用）、信箱重設密碼
-- **統計**：本週排泄、遛狗次數 / 分鐘 / 距離、本月就醫次數
+- **統計**：首頁「這 7 天」餵食與遛狗趨勢；本週排泄、遛狗次數 / 分鐘 / 距離、本月就醫次數
+- **可編輯紀錄**：餵食、遛狗、排泄、就醫紀錄都能點開修改時間與內容或刪除
+- **不怕誤觸**：刪除、登出、移除家人等動作都會先跳確認視窗，刪除狗狗要輸入名字
+- **一直保持登入**：除非手動登出；離線或伺服器暫時連不上也不會被登出
 
 ## 專案結構
 
@@ -62,7 +107,9 @@ supabase functions deploy auth-signup   # 選用
 
 #### 線上專案已經有用 Dashboard 手動建的舊表時
 
-目前的線上專案就是這種情況。舊表的 migration 紀錄只有 `20260703132512 initial_dog_life_schema` 和 `20260711054946 potty_condition` 兩筆，repo 裡沒有這兩個版本，所以 `supabase db push` 會拒絕執行。
+> 線上專案已於 2026-11-29 完成升級（12 個 migration 全部套用，既有資料保留）。下面是當時的做法，留作紀錄。
+
+線上專案原本就是這種情況。舊表的 migration 紀錄只有 `20260703132512 initial_dog_life_schema` 和 `20260711054946 potty_condition` 兩筆，repo 裡沒有這兩個版本，所以 `supabase db push` 會拒絕執行。
 
 `20260630000000_reconcile_legacy_dashboard_schema.sql` 會先清掉舊的函式、trigger 和 policy，資料表與資料都不動。它只在偵測到舊版 `is_dog_member(dog_uuid)` 時才會動作，所以在全新的資料庫上是空操作。`npm run test:db:legacy` 會在 PGlite 裡重建這份舊 schema 和同樣形狀的資料，再套用全部 migration 並跑權限測試。
 
@@ -81,10 +128,12 @@ supabase db push
 - 推播：`npx web-push generate-vapid-keys` 產生 `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`，再設定 `CRON_SECRET`
 - `apps/api/vercel.json` 已設定每天 UTC 11:00（台灣 19:00）執行 `/api/cron/reminders`
 
-### 3. 前端 `apps/web`
+### 3. 前端 `apps/web`（Vercel）
 
-- `npm run build:web`，把 `apps/web/dist` 部署到任何靜態主機（需設定 SPA fallback 到 `index.html`）
-- `VITE_API_BASE_URL`、`VITE_APP_URL` 改成正式網址；Supabase → Authentication → URL Configuration 加入前端網址
+- 在 Vercel 用同一個 repo 新增第二個專案，Root Directory 設為 `apps/web`，Framework 選 Vite（`apps/web/vercel.json` 已設定 SPA fallback 到 `index.html`）
+- 環境變數照 `apps/web/.env.example`：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`、`VITE_API_BASE_URL`（後端網址）、`VITE_APP_URL`（前端網址）
+- 後端的 `NEXT_PUBLIC_APP_URL` 改成前端網址；Supabase → Authentication → URL Configuration 的 Site URL 與 Redirect URLs 加入前端網址
+- 也可以 `npm run build:web` 後把 `apps/web/dist` 放到任何靜態主機（需設定 SPA fallback）
 
 ## 資料庫重點
 

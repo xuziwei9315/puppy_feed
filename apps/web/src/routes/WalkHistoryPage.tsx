@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
+import RecordTabs from '../components/RecordTabs'
 import { useConfirm } from '../components/ConfirmProvider'
 import DogSwitcher from '../components/DogSwitcher'
 import RecordRow, { RecordActions } from '../components/RecordRow'
@@ -96,10 +96,8 @@ export default function WalkHistoryPage() {
           <h1 className="title title-with-icon">
             <span className="title-icon">🦮</span>遛狗紀錄
           </h1>
-          <Link to="/" className="link-btn">
-            回首頁
-          </Link>
         </div>
+        <RecordTabs />
         {dog ? <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} /> : null}
       </div>
 
