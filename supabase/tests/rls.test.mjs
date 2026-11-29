@@ -1,6 +1,7 @@
 // 資料庫權限測試：在記憶體裡的 Postgres（PGlite）依序套用全部 migration，
 // 模擬 Supabase 的 auth / storage，再以不同使用者身分驗證 RLS 與 RPC。
 // 執行：npm run test:db
+//       npm run test:db:legacy（先建出線上專案的舊 schema 與資料，再套 migration，確認能升級）
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -8,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const migDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations')
 const db = new PGlite()
+const legacy = process.argv.includes('--legacy')
 
 // --- Supabase 環境 stub ---
 await db.exec(`
@@ -18,6 +20,7 @@ CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY, email text, raw_user_meta_data jsonb DEFAULT '{}'::jsonb);
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_user::text $$;
 GRANT USAGE ON SCHEMA auth TO authenticated, service_role;
 CREATE SCHEMA storage;
 CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
@@ -25,7 +28,14 @@ CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), buc
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA storage TO authenticated;
 GRANT ALL ON ALL TABLES IN SCHEMA storage TO authenticated;
+CREATE FUNCTION storage.foldername(name text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $$
+  SELECT (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 `)
+
+if (legacy) {
+  await db.exec(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'legacy-remote-baseline.sql'), 'utf8'))
+  console.log('ok   舊 schema 與既有資料（legacy-remote-baseline.sql）')
+}
 
 const A = '00000000-0000-0000-0000-00000000000a' // 主人
 const B = '00000000-0000-0000-0000-00000000000b' // 家人
@@ -41,6 +51,18 @@ for (const f of readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort()) {
     console.log('FAIL migration', f, e.message)
     process.exit(1)
   }
+}
+// 清理舊 schema 的 migration 在已升級的資料庫上重跑，不能誤刪同名的新 policy
+{
+  const countPolicies = async () => Number((await db.query('SELECT count(*) AS n FROM pg_policies')).rows[0].n)
+  const before = await countPolicies()
+  await db.exec(readFileSync(join(migDir, '20260630000000_reconcile_legacy_dashboard_schema.sql'), 'utf8'))
+  const after = await countPolicies()
+  if (before !== after) {
+    console.log('FAIL 重跑舊 schema 清理會刪掉新 policy', before, '->', after)
+    process.exit(1)
+  }
+  console.log('ok   重跑舊 schema 清理不影響新 policy')
 }
 // Supabase 預設會把 public schema 的表授權給 authenticated
 await db.exec(`
@@ -92,7 +114,7 @@ async function err(name, user, sql, role = 'authenticated') {
 }
 
 // --- profiles ---
-const profiles = await db.query('SELECT display_name FROM public.profiles ORDER BY id')
+const profiles = await db.query(`SELECT display_name FROM public.profiles WHERE id IN ('${A}', '${B}', '${C}') ORDER BY id`)
 if (profiles.rows.map((r) => r.display_name).join(',') !== 'alice,bob,carol') {
   fails++
   console.log('FAIL profile 自動建立', JSON.stringify(profiles.rows))
@@ -215,7 +237,9 @@ await ok('推播去重紀錄對使用者不可見', C, `SELECT * FROM push_sent`
 
 // --- 刪除 ---
 await ok('A 刪狗（cascade）', A, `DELETE FROM dogs WHERE id='${dogId}'`, (r) => r.affected === 1)
-const left = await db.query(`SELECT (SELECT count(*) FROM potty_logs) + (SELECT count(*) FROM dog_members) + (SELECT count(*) FROM walks) + (SELECT count(*) FROM food_records) AS n`)
+const left = await db.query(`SELECT
+  (SELECT count(*) FROM potty_logs WHERE dog_id='${dogId}') + (SELECT count(*) FROM dog_members WHERE dog_id='${dogId}') +
+  (SELECT count(*) FROM walks WHERE dog_id='${dogId}') + (SELECT count(*) FROM food_records WHERE dog_id='${dogId}') AS n`)
 if (Number(left.rows[0].n) === 0) {
   passes++
   console.log('pass 刪狗後紀錄一併刪除')
@@ -224,6 +248,60 @@ if (Number(left.rows[0].n) === 0) {
   console.log('FAIL cascade', JSON.stringify(left.rows))
 }
 await ok('刪狗後 A 可以重新建立', A, `INSERT INTO dogs (owner_id, name) VALUES ('${A}', '新狗狗') RETURNING id`, (r) => r.rows.length === 1)
+
+// --- 線上舊資料升級後（只在 --legacy）---
+if (legacy) {
+  const L1 = '11111111-0000-0000-0000-000000000001' // 舊狗一的主人
+  const L2 = '11111111-0000-0000-0000-000000000002' // 自己狗的主人 + 舊狗一的照顧者
+  const LD1 = '22222222-0000-0000-0000-000000000001'
+  const check = (name, pass, detail) => {
+    if (pass) {
+      passes++
+      console.log('pass', name)
+    } else {
+      fails++
+      console.log('FAIL', name, JSON.stringify(detail))
+    }
+  }
+
+  const counts = await db.query(`SELECT
+    (SELECT count(*) FROM dogs WHERE id::text LIKE '22222222%') AS dogs,
+    (SELECT count(*) FROM dog_members WHERE user_id::text LIKE '11111111%') AS members,
+    (SELECT count(*) FROM walks WHERE dog_id::text LIKE '22222222%') AS walks,
+    (SELECT count(*) FROM food_records WHERE dog_id::text LIKE '22222222%') AS food,
+    (SELECT count(*) FROM potty_logs WHERE dog_id::text LIKE '22222222%') AS potty,
+    (SELECT count(*) FROM health_schedules WHERE dog_id::text LIKE '22222222%') AS sched,
+    (SELECT count(*) FROM dogs WHERE id::text LIKE '22222222%' AND invite_code IS NULL) AS no_code`)
+  const c = counts.rows[0]
+  check(
+    '舊資料完整保留，舊狗狗都補上邀請碼',
+    Number(c.dogs) === 3 && Number(c.members) === 4 && Number(c.walks) === 1 && Number(c.food) === 3 &&
+      Number(c.potty) === 2 && Number(c.sched) === 2 && Number(c.no_code) === 0,
+    c
+  )
+
+  const leftover = await db.query(`
+    SELECT policyname AS name FROM pg_policies WHERE policyname IN (
+      'profiles_select_own', 'dogs_select_authenticated', 'dogs_insert_authenticated', 'dogs_update_owner',
+      'dog_members_insert_owner', 'dog_members_delete_owner', 'walks_select_member', 'walks_insert_member',
+      'walks_update_member', 'walks_delete_member', 'vet_visits_all', 'health_schedules_all', 'potty_logs_all',
+      'dog_avatars_authenticated_upload', 'dog_avatars_owner_update', 'dog_avatars_owner_delete', 'dog_avatars_public_read')
+    UNION ALL SELECT tgname FROM pg_trigger WHERE tgname = 'on_dog_created'
+    UNION ALL SELECT proname FROM pg_proc WHERE proname = 'handle_new_dog'`)
+  check('舊 policy / trigger 都已移除', leftover.rows.length === 0, leftover.rows)
+
+  await ok('舊主人看得到自己的狗與紀錄', L1, `SELECT (SELECT count(*) FROM dogs) AS d, (SELECT count(*) FROM food_records) AS f`,
+    (r) => Number(r.rows[0].d) === 1 && Number(r.rows[0].f) === 2)
+  await ok('同時屬於兩隻狗的人兩隻都看得到', L2, `SELECT count(*) AS n FROM dogs`, (r) => Number(r.rows[0].n) === 2)
+  await ok('舊主人看不到別人的狗（舊 dogs_select_authenticated 已移除）', L1,
+    `SELECT count(*) AS n FROM dogs WHERE id <> '${LD1}'`, (r) => Number(r.rows[0].n) === 0)
+  await err('舊主人不能再建第二隻狗（舊 dogs_insert_authenticated 已移除）', L1,
+    `INSERT INTO dogs (owner_id, name) VALUES ('${L1}', '第二隻')`)
+  await err('不能上傳頭貼到別隻狗的資料夾（舊 dog_avatars_authenticated_upload 已移除）', L1,
+    `INSERT INTO storage.objects (bucket_id, name) VALUES ('dog-avatars', '22222222-0000-0000-0000-000000000003/x.jpg')`)
+  await ok('舊主人可以換自己狗的頭貼', L1,
+    `INSERT INTO storage.objects (bucket_id, name) VALUES ('dog-avatars', '${LD1}/avatar-2.jpg') RETURNING id`, (r) => r.rows.length === 1)
+}
 
 console.log(fails === 0 ? `\nALL ${passes} PASSED` : `\n${fails} FAILED, ${passes} passed`)
 process.exit(fails === 0 ? 0 : 1)

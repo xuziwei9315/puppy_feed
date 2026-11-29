@@ -45,6 +45,7 @@ npm run seed:demo    # 建立示範家庭（只能對本機 Supabase 執行）
 
 ```bash
 npm run test:db    # 資料庫權限測試：PGlite 跑全部 migration，模擬多位使用者驗證 RLS / RPC（不需要 Docker）
+npm run test:db:legacy  # 同上，但先建出線上專案的舊 schema 與資料，確認 migration 能在既有資料上升級
 npm run test:e2e   # 端到端測試：打本機的 Supabase 與 apps/api（需要先 supabase start、seed:demo、dev:api）
 npm run build:web && npm run lint:web && npm run build:api
 ```
@@ -59,7 +60,20 @@ supabase db push
 supabase functions deploy auth-signup   # 選用
 ```
 
-> 如果正式資料庫已經手動建過表、或已套用過部分 migration，`20260701000000_init_schema.sql` 的時間比較早，需要 `supabase db push --include-all`。套用前請先比對既有的 policy，避免重複的寬鬆 policy 讓權限失效。
+#### 線上專案已經有用 Dashboard 手動建的舊表時
+
+目前的線上專案就是這種情況。舊表的 migration 紀錄只有 `20260703132512 initial_dog_life_schema` 和 `20260711054946 potty_condition` 兩筆，repo 裡沒有這兩個版本，所以 `supabase db push` 會拒絕執行。
+
+`20260630000000_reconcile_legacy_dashboard_schema.sql` 會先清掉舊的函式、trigger 和 policy，資料表與資料都不動。它只在偵測到舊版 `is_dog_member(dog_uuid)` 時才會動作，所以在全新的資料庫上是空操作。`npm run test:db:legacy` 會在 PGlite 裡重建這份舊 schema 和同樣形狀的資料，再套用全部 migration 並跑權限測試。
+
+```bash
+# 1. 先在 Dashboard 的 Database → Backups 確認有備份（免費方案沒有自動備份時，先 supabase db dump 一份）
+supabase link --project-ref <你的 project ref>
+# 2. 把兩筆舊紀錄標成「已撤銷」，只改 migration 紀錄表，不會動到資料
+supabase migration repair --status reverted 20260703132512 20260711054946
+# 3. 套用 repo 裡全部的 migration（依時間順序，清理檔會最先跑）
+supabase db push
+```
 
 ### 2. 後端 `apps/api`（Vercel）
 

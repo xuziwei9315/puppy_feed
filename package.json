@@ -13,6 +13,7 @@
     "lint:web": "npm -w apps/web run lint",
     "lint:api": "npm -w apps/api run lint",
     "test:db": "node supabase/tests/rls.test.mjs",
+    "test:db:legacy": "node supabase/tests/rls.test.mjs --legacy",
     "seed:demo": "node scripts/seed-demo.mjs",
     "test:e2e": "node scripts/e2e-local.mjs"
   },
