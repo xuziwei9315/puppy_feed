@@ -23,7 +23,6 @@ CREATE SCHEMA storage;
 CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text);
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
-CREATE POLICY objects_select ON storage.objects FOR SELECT TO authenticated USING (true);
 GRANT USAGE ON SCHEMA storage TO authenticated;
 GRANT ALL ON ALL TABLES IN SCHEMA storage TO authenticated;
 `)
@@ -129,9 +128,12 @@ await ok('A 遛狗', A, `INSERT INTO walks (dog_id, user_id, started_at, ended_a
 await ok('A 拍照記餵食', A, `INSERT INTO food_records (dog_id, user_id, image_url) VALUES ('${dogId}', '${A}', 'https://x/y.jpg')`)
 await ok('A 不拍照快速記餵食', A, `INSERT INTO food_records (dog_id, user_id, note) VALUES ('${dogId}', '${A}', '早餐半碗')`)
 await ok('A 上傳照片到自己狗的資料夾', A, `INSERT INTO storage.objects (bucket_id, name) VALUES ('food-images', '${dogId}/1.jpg')`)
+await ok('A 讀得到自己狗的照片紀錄（覆蓋、刪除需要）', A, `SELECT name FROM storage.objects WHERE bucket_id='food-images'`, (r) => r.rows.length === 1)
 
 await ok('外人看不到任何紀錄', C, `SELECT (SELECT count(*) FROM potty_logs) + (SELECT count(*) FROM walks) + (SELECT count(*) FROM food_records) AS n`, (r) => Number(r.rows[0].n) === 0)
 await err('外人不能新增便便', C, `INSERT INTO potty_logs (dog_id, user_id, log_type) VALUES ('${dogId}', '${C}', 'pee')`)
+await ok('外人讀不到別人狗的照片紀錄', C, `SELECT name FROM storage.objects`, (r) => r.rows.length === 0)
+await ok('外人刪不掉別人狗的照片', C, `DELETE FROM storage.objects`, (r) => r.affected === 0)
 await err('外人不能上傳照片', C, `INSERT INTO storage.objects (bucket_id, name) VALUES ('food-images', '${dogId}/2.jpg')`)
 await err('亂填路徑上傳會被擋', C, `INSERT INTO storage.objects (bucket_id, name) VALUES ('food-images', 'not-a-uuid/2.jpg')`)
 await err('舊的申請流程已停用', C, `INSERT INTO caretaker_requests (dog_id, requester_id) VALUES ('${dogId}', '${C}')`)
@@ -151,6 +153,7 @@ await ok('B 可修正 A 記的便便狀況', B, `UPDATE potty_logs SET poop_cond
 await ok('B 不能刪 A 的餵食紀錄', B, `DELETE FROM food_records`, (r) => r.affected === 0)
 await ok('B 不能刪 A 的遛狗', B, `DELETE FROM walks`, (r) => r.affected === 0)
 await ok('B 上傳頭貼', B, `INSERT INTO storage.objects (bucket_id, name) VALUES ('dog-avatars', '${dogId}/avatar.jpg')`)
+await ok('B 可刪除家裡狗狗的舊頭貼', B, `DELETE FROM storage.objects WHERE name='${dogId}/avatar.jpg'`, (r) => r.affected === 1)
 await err('B 不能更換邀請碼', B, `SELECT regenerate_invite_code('${dogId}')`)
 await ok('B 不能移除主人', B, `DELETE FROM dog_members WHERE role='owner'`, (r) => r.affected === 0)
 await ok('B 不能刪狗', B, `DELETE FROM dogs`, (r) => r.affected === 0)

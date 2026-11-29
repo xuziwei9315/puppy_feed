@@ -60,9 +60,9 @@ export default function WalkHistoryPage() {
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-walk">
         <div className="section-header">
-          <h1 className="title">遛狗紀錄</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">🦮</span>遛狗紀錄</h1>
           <Link to="/" className="link-btn">回首頁</Link>
         </div>
         {dog ? (
@@ -79,7 +79,7 @@ export default function WalkHistoryPage() {
           const meters = routeDistanceMeters(w.route_points)
           const canEdit = isOwner || w.user_id === myUserId
           return (
-            <div key={w.id} className="card">
+            <div key={w.id} className="card accented accent-walk">
               <div className="walk-item">
                 <div style={{ flex: 1 }}>
                   <div className="walk-item-title">{formatWalkDate(w.started_at)} ・ {nameOf(w.user_id)}</div>

@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png', 'push-sw.js'],
+      includeAssets: ['icons/favicon-64.png', 'icons/apple-touch-icon.png', 'icons/brand-avatar.jpg', 'push-sw.js'],
       workbox: {
         // 推播與點通知的處理寫在 public/push-sw.js
         importScripts: ['/push-sw.js'],
@@ -24,12 +24,11 @@ export default defineConfig({
         display_override: ['standalone', 'fullscreen'],
         orientation: 'portrait',
         background_color: '#FAF4EC',
-        theme_color: '#8B5E3C',
+        theme_color: '#E27A2C',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
         ]
       }
     })

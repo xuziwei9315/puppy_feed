@@ -76,16 +76,17 @@ export default function LoginPage() {
   return (
     <div className="app-shell">
       <div className="phone-frame">
-        <div className="topbar">
-          <div className="brand">
-            <div className="brand-badge">🐕</div>
-            Doggo Life
-          </div>
-          <span className="pill">{mode === 'login' ? '登入' : '註冊'}</span>
+        <div className="login-hero">
+          <img src="/icons/brand-avatar.jpg" alt="" />
+          <span className="brand-name">Doggo Life</span>
+          <span className="muted">全家一起記錄狗狗的每一天</span>
         </div>
 
-        <div className="card">
-          <h1 className="title">{mode === 'login' ? '歡迎回來' : '建立帳號'}</h1>
+        <div className={`card login-card accented ${mode === 'login' ? 'accent-feed' : 'accent-family'}`}>
+          <h1 className="title title-with-icon">
+            <span className="title-icon">{mode === 'login' ? '👋' : '✨'}</span>
+            {mode === 'login' ? '歡迎回來' : '建立帳號'}
+          </h1>
           <p className="muted">
             {mode === 'login' ? '輸入帳號與密碼登入。' : '填寫帳號、密碼並通過驗證碼即可註冊，無需信箱驗證。'}
           </p>

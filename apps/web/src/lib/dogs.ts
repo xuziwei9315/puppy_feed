@@ -75,20 +75,29 @@ export async function updateDog(
   return await supabase.from('dogs').update(input).eq('id', dogId).select().single()
 }
 
-export async function uploadDogAvatar(dogId: string, original: File) {
+export async function uploadDogAvatar(dogId: string, original: File, previousUrl?: string | null) {
   const file = await compressImage(original, 640)
   const path = `${dogId}/avatar-${Date.now()}.${fileExtension(file)}`
 
+  // 檔名含時間戳，不會撞名，所以不需要 upsert
   const { error: uploadErr } = await supabase.storage.from('dog-avatars').upload(path, file, {
     cacheControl: '3600',
     contentType: file.type || undefined,
-    upsert: true
+    upsert: false
   })
   // 以前失敗時會存 blob: URL，重新整理或換裝置就壞掉，改為直接回報錯誤
   if (uploadErr) return { data: null, error: new Error(storageErrorMessage(uploadErr.message)) }
 
   const { data: urlData } = supabase.storage.from('dog-avatars').getPublicUrl(path)
-  return await updateDog(dogId, { avatar_url: urlData.publicUrl })
+  const result = await updateDog(dogId, { avatar_url: urlData.publicUrl })
+
+  // 換成功後刪掉舊頭貼，避免 Storage 越堆越多
+  const marker = '/storage/v1/object/public/dog-avatars/'
+  if (!result.error && previousUrl?.includes(marker)) {
+    const oldPath = decodeURIComponent(previousUrl.slice(previousUrl.indexOf(marker) + marker.length))
+    if (oldPath !== path) await supabase.storage.from('dog-avatars').remove([oldPath])
+  }
+  return result
 }
 
 export function calcAge(birthDate: string | null) {

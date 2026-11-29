@@ -5,15 +5,18 @@ type Props = {
   children: React.ReactNode
 }
 
+// 從「更多」進去的紀錄頁，也讓「更多」分頁保持選取狀態
+const MORE_SECTION = ['/more', '/foods', '/walks', '/insights']
+
 const NAV_ITEMS = [
-  { to: '/', label: '首頁', icon: '🏠', end: true },
-  { to: '/health', label: '健康', icon: '🩺', end: false },
-  { to: '/more', label: '更多', icon: '☰', end: false, isMore: true }
+  { to: '/', label: '首頁', icon: '🏠', end: true, tone: 'nav-home' },
+  { to: '/health', label: '健康', icon: '🩺', end: false, tone: 'nav-health' },
+  { to: '/more', label: '更多', icon: '🐾', end: false, tone: 'nav-more', isMore: true }
 ] as const
 
 export default function AppShell({ children }: Props) {
   const routeLocation = useLocation()
-  const isMoreSection = routeLocation.pathname.startsWith('/more')
+  const isMoreSection = MORE_SECTION.some((p) => routeLocation.pathname.startsWith(p))
 
   async function onLogout() {
     await signOut()
@@ -25,8 +28,10 @@ export default function AppShell({ children }: Props) {
       <div className="phone-frame">
         <header className="topbar">
           <div className="brand">
-            <div className="brand-badge">🐕</div>
-            Doggo Life
+            <div className="brand-badge brand-photo">
+              <img src="/icons/brand-avatar.jpg" alt="" />
+            </div>
+            <span className="brand-name">Doggo Life</span>
           </div>
           <button className="btn secondary btn-sm" onClick={onLogout}>
             登出
@@ -43,7 +48,7 @@ export default function AppShell({ children }: Props) {
               end={item.end}
               className={({ isActive }) => {
                 const active = 'isMore' in item && item.isMore ? isMoreSection : isActive
-                return `nav-item${active ? ' active' : ''}`
+                return `nav-item ${item.tone}${active ? ' active' : ''}`
               }}
             >
               <span className="nav-icon">{item.icon}</span>

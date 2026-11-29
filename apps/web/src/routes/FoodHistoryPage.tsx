@@ -75,9 +75,9 @@ export default function FoodHistoryPage() {
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-feed">
         <div className="section-header">
-          <h1 className="title">餵食紀錄</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">🍽️</span>餵食紀錄</h1>
           <Link to="/" className="link-btn">回首頁</Link>
         </div>
         {dog ? (
@@ -88,15 +88,15 @@ export default function FoodHistoryPage() {
       </div>
 
       {dog ? (
-        <div className="card">
-          <h2 className="title">今日（{todayRecords.length} 次）</h2>
+        <div className="card accented accent-feed">
+          <h2 className="title title-with-icon"><span className="title-icon">📅</span>今日（{todayRecords.length} 次）</h2>
           {todayRecords.length > 0 ? renderTable(todayRecords) : <div className="muted" style={{ marginTop: 8 }}>今天還沒有人餵</div>}
         </div>
       ) : null}
 
       {otherGroups.map((group) => (
-        <div key={group.date} className="card">
-          <h2 className="title">{group.date}（{group.items.length} 次）</h2>
+        <div key={group.date} className="card accented accent-feed">
+          <h2 className="title title-with-icon"><span className="title-icon">🗓️</span>{group.date}（{group.items.length} 次）</h2>
           {renderTable(group.items)}
         </div>
       ))}

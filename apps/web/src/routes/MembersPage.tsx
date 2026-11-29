@@ -102,9 +102,9 @@ export default function MembersPage() {
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-family">
         <div className="section-header">
-          <h1 className="title">家人</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">🏠</span>家人</h1>
           <Link to="/more" className="link-btn">返回</Link>
         </div>
         {dog ? (
@@ -115,8 +115,8 @@ export default function MembersPage() {
       </div>
 
       {dog ? (
-        <div className="card">
-          <h2 className="title">邀請家人</h2>
+        <div className="card accented accent-family">
+          <h2 className="title title-with-icon"><span className="title-icon">💌</span>邀請家人</h2>
           <p className="muted">家人註冊後，在「更多 → 用邀請碼加入」輸入這組碼，就能一起記錄{dog.name}的生活。</p>
           <div className="invite-code" aria-label="邀請碼">{inviteCode}</div>
           <div className="row">
@@ -129,8 +129,8 @@ export default function MembersPage() {
       ) : null}
 
       {dog ? (
-        <div className="card">
-          <h2 className="title">家人（{members.length}）</h2>
+        <div className="card accented accent-family">
+          <h2 className="title title-with-icon"><span className="title-icon">🐾</span>家人（{members.length}）</h2>
           {members.map((m) => (
             <div key={m.id} className="member-row">
               <div>

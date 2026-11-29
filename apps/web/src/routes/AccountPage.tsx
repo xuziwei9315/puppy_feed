@@ -117,15 +117,15 @@ export default function AccountPage() {
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-family">
         <div className="section-header">
-          <h1 className="title">帳號設定</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">⚙️</span>帳號設定</h1>
           <Link to="/more" className="link-btn">返回</Link>
         </div>
       </div>
 
-      <div className="card">
-        <h2 className="title">個人資料</h2>
+      <div className="card accented accent-family">
+        <h2 className="title title-with-icon"><span className="title-icon">🙂</span>個人資料</h2>
         <label className="muted">帳號</label>
         <input className="input" value={accountLabel || email} disabled />
         <div style={{ height: 8 }} />
@@ -135,8 +135,8 @@ export default function AccountPage() {
         <button className="btn secondary" onClick={onSaveProfile} disabled={busy}>儲存名稱</button>
       </div>
 
-      <div className="card">
-        <h2 className="title">推播提醒</h2>
+      <div className="card accented accent-alert">
+        <h2 className="title title-with-icon"><span className="title-icon">🔔</span>推播提醒</h2>
         <p className="muted">{pushState ? PUSH_HINT[pushState] : '檢查中…'}</p>
         <div className="row" style={{ marginTop: 8 }}>
           <button className="btn secondary" onClick={onTogglePush} disabled={busy || !pushState || pushState === 'ios-needs-install' || pushState === 'denied'}>
@@ -148,8 +148,8 @@ export default function AccountPage() {
         </div>
       </div>
 
-      <div className="card">
-        <h2 className="title">救援碼</h2>
+      <div className="card accented accent-health">
+        <h2 className="title title-with-icon"><span className="title-icon">🛟</span>救援碼</h2>
         <p className="muted">
           忘記密碼時，可以用帳號 + 救援碼重設。用帳號名稱註冊的人收不到重設信，建議一定要產生並保存。
         </p>
@@ -175,8 +175,8 @@ export default function AccountPage() {
         )}
       </div>
 
-      <div className="card">
-        <h2 className="title">修改密碼</h2>
+      <div className="card accented accent-family">
+        <h2 className="title title-with-icon"><span className="title-icon">🔑</span>修改密碼</h2>
         <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="新密碼（至少 6 碼）" autoComplete="new-password" />
         <div style={{ height: 8 }} />
         <input className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="確認新密碼" autoComplete="new-password" />

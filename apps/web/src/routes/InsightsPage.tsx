@@ -33,9 +33,9 @@ export default function InsightsPage() {
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-family">
         <div className="section-header">
-          <h1 className="title">{dog ? `${dog.name}的趨勢回顧` : '趨勢回顧'}</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">📈</span>{dog ? `${dog.name}的趨勢回顧` : '趨勢回顧'}</h1>
           <Link to="/" className="link-btn">回首頁</Link>
         </div>
         <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} />
@@ -43,11 +43,11 @@ export default function InsightsPage() {
 
       {dog ? (
         <>
-          <div className="card">
-            <h2 className="title">過去 7 天排泄</h2>
+          <div className="card accented accent-health">
+            <h2 className="title title-with-icon"><span className="title-icon">💩</span>過去 7 天排泄</h2>
             <div className="stats-grid">
-              <div className="stat-item"><div className="stat-value">{potty.poop}</div><div className="stat-label">便便</div></div>
-              <div className="stat-item"><div className="stat-value">{potty.pee}</div><div className="stat-label">尿尿</div></div>
+              <div className="stat-item tone-poop"><div className="stat-value">{potty.poop}</div><div className="stat-label">便便</div></div>
+              <div className="stat-item tone-pee"><div className="stat-value">{potty.pee}</div><div className="stat-label">尿尿</div></div>
             </div>
             {condSummary ? <div className="muted" style={{ marginTop: 8 }}>{condSummary}</div> : null}
             <div className="condition-breakdown">
@@ -59,11 +59,11 @@ export default function InsightsPage() {
             </div>
           </div>
 
-          <div className="card">
-            <h2 className="title">過去 7 天遛狗</h2>
+          <div className="card accented accent-walk">
+            <h2 className="title title-with-icon"><span className="title-icon">🦮</span>過去 7 天遛狗</h2>
             <div className="stats-grid">
-              <div className="stat-item"><div className="stat-value">{walks.count}</div><div className="stat-label">次數</div></div>
-              <div className="stat-item"><div className="stat-value">{walks.totalMinutes}</div><div className="stat-label">總分鐘</div></div>
+              <div className="stat-item tone-walk"><div className="stat-value">{walks.count}</div><div className="stat-label">次數</div></div>
+              <div className="stat-item tone-time"><div className="stat-value">{walks.totalMinutes}</div><div className="stat-label">總分鐘</div></div>
             </div>
             {walks.count > 0 ? (
               <div className="muted" style={{ marginTop: 8 }}>
@@ -73,8 +73,8 @@ export default function InsightsPage() {
             ) : null}
           </div>
 
-          <div className="card">
-            <h2 className="title">本月就醫</h2>
+          <div className="card accented accent-alert">
+            <h2 className="title title-with-icon"><span className="title-icon">🏥</span>本月就醫</h2>
             <div className="stat-value" style={{ fontSize: 32 }}>{vetCount}</div>
             <div className="muted">次就醫紀錄</div>
           </div>

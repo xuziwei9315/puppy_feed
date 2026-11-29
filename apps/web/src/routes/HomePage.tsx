@@ -343,8 +343,8 @@ export default function HomePage() {
       ) : null}
 
       {!loaded ? null : !dog ? (
-        <div className="card">
-          <h2 className="title">還沒有狗狗</h2>
+        <div className="card accented accent-feed">
+          <h2 className="title title-with-icon"><span className="title-icon">🐶</span>還沒有狗狗</h2>
           <p className="muted">一個家庭共用一隻狗狗的紀錄。第一位家人先建立狗狗，其他家人用邀請碼加入。</p>
           <div style={{ height: 10 }} />
           <Link to="/more/create-dog" className="btn" style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}>
@@ -367,9 +367,9 @@ export default function HomePage() {
       ) : null}
 
       {dog ? (
-        <div className="card">
+        <div className="card accented accent-feed">
           <div className="section-header">
-            <h2 className="title">今日餵食</h2>
+            <h2 className="title title-with-icon"><span className="title-icon">🍽️</span>今日餵食</h2>
             <Link to="/foods" className="link-btn">
               餵食紀錄
             </Link>
@@ -461,15 +461,15 @@ export default function HomePage() {
       ) : null}
 
       {dog ? (
-        <div className="card">
+        <div className="card accented accent-walk">
           <div className="section-header">
-            <h2 className="title">遛狗</h2>
+            <h2 className="title title-with-icon"><span className="title-icon">🦮</span>遛狗</h2>
             <Link to="/walks" className="link-btn">
               遛狗紀錄
             </Link>
           </div>
           {familyWalks.length > 0 && !walking ? (
-            <div className="pill" style={{ marginTop: 6 }}>
+            <div className="family-walking">
               🦮 {nameOf(familyWalks[0].user_id)} 正在遛狗（{formatAgo(familyWalks[0].started_at).replace('前', '')}）
             </div>
           ) : null}

@@ -10,9 +10,9 @@ export default function ReminderBanner({ reminders, dogName }: Props) {
   if (reminders.length === 0) return null
 
   return (
-    <div className="card reminder-card">
+    <div className="card reminder-card accented accent-alert">
       <div className="section-header">
-        <h2 className="title">健康提醒</h2>
+        <h2 className="title title-with-icon"><span className="title-icon">⏰</span>健康提醒</h2>
         <Link to="/health" className="link-btn">
           查看
         </Link>

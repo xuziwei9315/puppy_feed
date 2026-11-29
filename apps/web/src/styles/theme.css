@@ -1,0 +1,432 @@
+/* =====================================================================
+   主題色 v2：暖色奶茶底 + 各功能分區主題色
+   餵食＝橘、遛狗＝綠、健康＝藍、家人＝紫、提醒＝珊瑚紅
+   ===================================================================== */
+:root {
+  --feed: #e8862a;
+  --feed-soft: #fff1e0;
+  --walk: #2f9a68;
+  --walk-soft: #e3f4ea;
+  --health: #2f84c4;
+  --health-soft: #e3f0fa;
+  --family: #8a5fd0;
+  --family-soft: #f0e9fb;
+  --alert: #e0573f;
+  --alert-soft: #fde9e3;
+  --sleep: #5b6bd1;
+  --play: #e2588a;
+  --accent: var(--brand);
+  --accent-soft: rgba(139, 94, 60, 0.1);
+}
+
+body {
+  background:
+    radial-gradient(520px 360px at 0% 0%, rgba(255, 196, 140, 0.35), transparent 70%),
+    radial-gradient(480px 380px at 100% 30%, rgba(167, 214, 190, 0.28), transparent 70%),
+    radial-gradient(520px 420px at 10% 100%, rgba(176, 200, 240, 0.28), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+.card {
+  background: rgba(255, 252, 248, 0.92);
+}
+
+/* ---------- 頂部列 ---------- */
+.brand-badge.brand-photo {
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(232, 134, 42, 0.35);
+}
+.brand-badge.brand-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.brand-name {
+  background: linear-gradient(90deg, #c8641c, #e8862a 45%, #8a5fd0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: 18px;
+}
+
+/* ---------- 分區主題色 ---------- */
+.accent-feed {
+  --accent: var(--feed);
+  --accent-soft: var(--feed-soft);
+}
+.accent-walk {
+  --accent: var(--walk);
+  --accent-soft: var(--walk-soft);
+}
+.accent-health {
+  --accent: var(--health);
+  --accent-soft: var(--health-soft);
+}
+.accent-family {
+  --accent: var(--family);
+  --accent-soft: var(--family-soft);
+}
+.accent-alert {
+  --accent: var(--alert);
+  --accent-soft: var(--alert-soft);
+}
+
+.card.accented {
+  position: relative;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: linear-gradient(180deg, var(--accent-soft) 0, rgba(255, 252, 248, 0.95) 90px);
+}
+.card.accented::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 40%, #fff));
+}
+.accented .btn:not(.secondary):not(.danger-btn) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 78%, #fff), var(--accent));
+  border-color: color-mix(in srgb, var(--accent) 70%, #000);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.accented .btn.secondary {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: #fff;
+}
+.accented .link-btn {
+  color: var(--accent);
+}
+.accented .pill:not(.urgent) {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: #fff;
+}
+
+.title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.title-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 17px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  flex-shrink: 0;
+}
+
+/* ---------- 首頁狗狗大卡片 ---------- */
+.dog-hero {
+  position: relative;
+  overflow: hidden;
+  border: none;
+  color: #fff;
+  background:
+    radial-gradient(260px 200px at 100% 0%, rgba(255, 255, 255, 0.28), transparent 70%),
+    linear-gradient(135deg, #f2a650 0%, #e27a2c 55%, #c8641c 100%);
+  box-shadow: 0 14px 30px rgba(226, 122, 44, 0.35);
+}
+.dog-hero::after {
+  content: '🐾';
+  position: absolute;
+  right: -8px;
+  top: -22px;
+  font-size: 92px;
+  opacity: 0.12;
+  transform: rotate(-18deg);
+  pointer-events: none;
+  z-index: 0;
+}
+.dog-hero > * {
+  position: relative;
+  z-index: 1;
+}
+.dog-hero-top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.dog-hero-avatar {
+  width: 84px;
+  height: 84px;
+  border-radius: 26px;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.25);
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(120, 50, 0, 0.25);
+  position: relative;
+}
+.dog-hero-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dog-hero-avatar .avatar-camera {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+}
+.dog-hero-name {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+}
+.hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hero-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hero-edit {
+  margin-left: auto;
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.hero-status-label {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.95;
+}
+.dog-hero .status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.dog-hero .status-btn {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #fff;
+  border-radius: 14px;
+  padding: 10px 6px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dog-hero .status-btn.active {
+  background: #fff;
+  border-color: #fff;
+  box-shadow: 0 4px 10px rgba(120, 50, 0, 0.2);
+}
+.dog-hero .status-btn.active.status-sleeping {
+  color: var(--sleep);
+}
+.dog-hero .status-btn.active.status-idle {
+  color: #c8641c;
+}
+.dog-hero .status-btn.active.status-playing {
+  color: var(--play);
+}
+.dog-hero-edit {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--text);
+}
+.dog-hero-edit .btn {
+  width: 100%;
+}
+
+/* ---------- 統計方塊：每個指標一個顏色 ---------- */
+.stats-grid .stat-item {
+  background: #fff;
+}
+.stat-item.tone-poop {
+  background: #fbf0e3;
+  border-color: #f0d6b8;
+}
+.stat-item.tone-poop .stat-value {
+  color: #a5622a;
+}
+.stat-item.tone-pee {
+  background: #e6f2fb;
+  border-color: #c3def3;
+}
+.stat-item.tone-pee .stat-value {
+  color: var(--health);
+}
+.stat-item.tone-walk {
+  background: #e5f5ec;
+  border-color: #bfe3cf;
+}
+.stat-item.tone-walk .stat-value {
+  color: var(--walk);
+}
+.stat-item.tone-time {
+  background: #f0eafb;
+  border-color: #d9cbf3;
+}
+.stat-item.tone-time .stat-value {
+  color: var(--family);
+}
+
+/* ---------- 今日餵食 / 遛狗 ---------- */
+.accent-feed .feed-summary .stat-value {
+  color: var(--feed);
+  background: #fff;
+  border-radius: 18px;
+  min-width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--feed) 30%, transparent);
+}
+.accent-walk .timer-display {
+  color: var(--walk);
+}
+.family-walking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--walk);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+/* ---------- 排泄卡片 ---------- */
+.potty-card.potty-poop {
+  background: #fdf3e7;
+  border-color: #f2d9bb;
+}
+.potty-card.potty-pee {
+  background: #eaf4fc;
+  border-color: #c9e1f4;
+}
+.potty-poop .potty-label,
+.potty-poop .potty-step-btn,
+.potty-poop .potty-count {
+  color: #a5622a;
+}
+.potty-pee .potty-label,
+.potty-pee .potty-step-btn,
+.potty-pee .potty-count {
+  color: var(--health);
+}
+
+/* ---------- 提醒卡 ---------- */
+.reminder-card .pill.urgent {
+  background: var(--alert);
+  color: #fff;
+  border-color: var(--alert);
+}
+
+/* ---------- 邀請碼 ---------- */
+.accent-family .invite-code {
+  color: var(--family);
+  border-color: color-mix(in srgb, var(--family) 45%, transparent);
+  background: #fff;
+}
+
+/* ---------- 底部導覽：每個分頁一個顏色 ---------- */
+.nav-item.nav-home.active {
+  color: var(--feed);
+}
+.nav-item.nav-home.active .nav-icon {
+  background: var(--feed-soft);
+  border-color: color-mix(in srgb, var(--feed) 45%, transparent);
+}
+.nav-item.nav-health.active {
+  color: var(--health);
+}
+.nav-item.nav-health.active .nav-icon {
+  background: var(--health-soft);
+  border-color: color-mix(in srgb, var(--health) 45%, transparent);
+}
+.nav-item.nav-more.active {
+  color: var(--family);
+}
+.nav-item.nav-more.active .nav-icon {
+  background: var(--family-soft);
+  border-color: color-mix(in srgb, var(--family) 45%, transparent);
+}
+
+/* ---------- 「更多」選單 ---------- */
+.menu-card .menu-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+.menu-card .menu-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.menu-card .menu-arrow {
+  color: var(--accent);
+}
+
+/* ---------- 登入頁 ---------- */
+.login-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 22px 0 10px;
+}
+.login-hero img {
+  width: 104px;
+  height: 104px;
+  border-radius: 32px;
+  object-fit: cover;
+  border: 4px solid #fff;
+  box-shadow: 0 12px 28px rgba(226, 122, 44, 0.35);
+}
+.login-hero .brand-name {
+  font-size: 28px;
+  font-weight: 900;
+}
+.login-hero .muted {
+  font-size: 14px;
+}
+
+.login-card .btn {
+  width: 100%;
+}

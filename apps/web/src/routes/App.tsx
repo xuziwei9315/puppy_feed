@@ -43,7 +43,7 @@ export default function App() {
         <div className="phone-frame">
           <div className="topbar">
             <div className="brand">
-              <div className="brand-badge">🐕</div>
+              <div className="brand-badge brand-photo"><img src="/icons/brand-avatar.jpg" alt="" /></div>
               Doggo Life
             </div>
             <span className="pill">載入中</span>

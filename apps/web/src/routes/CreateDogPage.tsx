@@ -43,9 +43,9 @@ export default function CreateDogPage() {
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-feed">
         <div className="section-header">
-          <h1 className="title">建立我家狗狗</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">🐶</span>建立我家狗狗</h1>
           <Link to="/more" className="link-btn">返回</Link>
         </div>
         {hasDog ? (

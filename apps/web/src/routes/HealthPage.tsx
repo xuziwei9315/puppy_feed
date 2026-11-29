@@ -225,8 +225,8 @@ export default function HealthPage() {
 
   return (
     <AppShell>
-      <div className="card">
-        <h1 className="title">{dog ? `${dog.name}的健康` : '健康'}</h1>
+      <div className="card accented accent-health">
+        <h1 className="title title-with-icon"><span className="title-icon">🩺</span>{dog ? `${dog.name}的健康` : '健康'}</h1>
         {dog ? (
           <DogSwitcher dogs={dogs} dogId={activeDogId} onChange={switchDog} />
         ) : loaded ? (
@@ -237,10 +237,10 @@ export default function HealthPage() {
       </div>
 
       {activeDogId ? (
-        <div className="card">
-          <h2 className="title">今日排泄紀錄</h2>
+        <div className="card accented accent-health">
+          <h2 className="title title-with-icon"><span className="title-icon">💩</span>今日排泄紀錄</h2>
           <div className="potty-grid">
-            <div className="potty-card">
+            <div className="potty-card potty-poop">
               <div className="potty-card-head">
                 <span className="potty-emoji">💩</span>
                 <span className="potty-label">便便</span>
@@ -288,7 +288,7 @@ export default function HealthPage() {
               ) : null}
             </div>
 
-            <div className="potty-card">
+            <div className="potty-card potty-pee">
               <div className="potty-card-head">
                 <span className="potty-emoji">💧</span>
                 <span className="potty-label">尿尿</span>
@@ -318,9 +318,9 @@ export default function HealthPage() {
       ) : null}
 
       {activeDogId ? (
-        <div className="card">
+        <div className="card accented accent-alert">
           <div className="section-header">
-            <h2 className="title">就醫紀錄</h2>
+            <h2 className="title title-with-icon"><span className="title-icon">🏥</span>就醫紀錄</h2>
             <button className="btn secondary btn-sm" onClick={() => setShowVetForm(!showVetForm)}>
               新增
             </button>
@@ -369,8 +369,8 @@ export default function HealthPage() {
       ) : null}
 
       {activeDogId && historyLogs.length > 0 ? (
-        <div className="card">
-          <h2 className="title">排泄歷史</h2>
+        <div className="card accented accent-health">
+          <h2 className="title title-with-icon"><span className="title-icon">📋</span>排泄歷史</h2>
           {historyLogs.map((log) => (
             <div key={log.id} className="health-row">
               <div style={{ flex: 1 }}>
@@ -406,8 +406,8 @@ export default function HealthPage() {
       ) : null}
 
       {activeDogId ? (
-        <div className="card">
-          <h2 className="title">疫苗與用藥提醒</h2>
+        <div className="card accented accent-health">
+          <h2 className="title title-with-icon"><span className="title-icon">💉</span>疫苗與用藥提醒</h2>
           <p className="muted schedule-intro">
             記錄每項的施打或給藥日期，到期前會在首頁提醒你。
           </p>

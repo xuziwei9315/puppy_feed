@@ -102,6 +102,8 @@ try {
   check('主人上傳照片到 Storage', !up2.error, JSON.stringify(up2.error))
   const publicUrl = mom.c.storage.from('food-images').getPublicUrl(path).data.publicUrl
   const img = await fetch(publicUrl)
+  const rmOut = await out.c.storage.from('food-images').remove([path])
+  check('外人刪不掉別人狗的照片', (rmOut.data ?? []).length === 0, JSON.stringify(rmOut))
   check('照片可透過公開網址讀取', img.status === 200 && img.headers.get('content-type')?.includes('image'), String(img.status))
   const txt = await mom.c.storage.from('food-images').upload(`${momDog.id}/x.txt`, Buffer.from('hi'), { contentType: 'text/plain' })
   check('非圖片檔被 bucket 拒絕', !!txt.error)
@@ -137,6 +139,12 @@ try {
   check('看得到全家人的名字', (names ?? []).some((n) => n.display_name === '媽媽'), JSON.stringify(names))
   const up3 = await out.c.storage.from('food-images').upload(`${momDog.id}/e2e-out2-${Date.now()}.jpg`, JPEG, { contentType: 'image/jpeg' })
   check('加入後可以上傳照片', !up3.error, JSON.stringify(up3.error))
+  const avatarPath = `${momDog.id}/e2e-avatar.jpg`
+  const av1 = await out.c.storage.from('dog-avatars').upload(avatarPath, JPEG, { contentType: 'image/jpeg', upsert: true })
+  const av2 = await out.c.storage.from('dog-avatars').upload(avatarPath, JPEG, { contentType: 'image/jpeg', upsert: true })
+  check('家人可以覆蓋（upsert）頭貼', !av1.error && !av2.error, JSON.stringify(av1.error ?? av2.error))
+  const rmAv = await out.c.storage.from('dog-avatars').remove([avatarPath])
+  check('家人可以刪除頭貼檔案', !rmAv.error && (rmAv.data ?? []).length === 1, JSON.stringify(rmAv))
   const second = await out.c.from('dogs').insert({ owner_id: out.user.id, name: '第二隻' })
   check('已有狗的帳號不能再建狗', !!second.error)
 

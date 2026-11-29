@@ -91,6 +91,19 @@ const { data: dog, error: dogErr } = await admin
 if (dogErr) throw dogErr
 await admin.from('dog_members').insert({ dog_id: dog.id, user_id: dad, role: 'caretaker' })
 
+// 頭貼：用 App 圖示那張奶茶照片
+const avatarPath = `${dog.id}/avatar-demo.jpg`
+const { error: avatarErr } = await admin.storage
+  .from('dog-avatars')
+  .upload(avatarPath, readFileSync(join(root, 'apps/web/public/icons/brand-avatar.jpg')), {
+    contentType: 'image/jpeg',
+    upsert: true
+  })
+if (!avatarErr) {
+  const avatarUrl = admin.storage.from('dog-avatars').getPublicUrl(avatarPath).data.publicUrl
+  await admin.from('dogs').update({ avatar_url: avatarUrl }).eq('id', dog.id)
+}
+
 // 每天傍晚遛一次，爸媽輪流；今天早上媽媽先遛了一趟
 const walkPlan = [
   { d: 6, hh: 19, mm: 5, who: mom, min: 28 },

@@ -29,7 +29,7 @@ export default function OnboardingBanner({ hasDog, hasWalk, hasHealth }: Props) 
   }
 
   return (
-    <div className="card onboarding-card">
+    <div className="card onboarding-card accented accent-walk">
       <div className="section-header">
         <h2 className="title">新手引導</h2>
         <button className="btn secondary btn-sm" onClick={onDismiss}>
