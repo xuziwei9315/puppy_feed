@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell'
+import RecordTabs from '../components/RecordTabs'
 import { useConfirm } from '../components/ConfirmProvider'
 import DogSwitcher from '../components/DogSwitcher'
 import PhotoModal from '../components/PhotoModal'
@@ -88,10 +88,8 @@ export default function FoodHistoryPage() {
           <h1 className="title title-with-icon">
             <span className="title-icon">🍽️</span>餵食紀錄
           </h1>
-          <Link to="/" className="link-btn">
-            回首頁
-          </Link>
         </div>
+        <RecordTabs />
         {dog ? <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} /> : null}
       </div>
 

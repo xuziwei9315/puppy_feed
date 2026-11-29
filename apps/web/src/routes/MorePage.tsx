@@ -44,8 +44,6 @@ export default function MorePage() {
       {dog ? (
         <>
           <MenuLink to="/more/members" title="家人" desc="邀請家人一起記錄、管理家人" icon="🏠" accent="accent-family" />
-          <MenuLink to="/foods" title="餵食紀錄" desc="誰在什麼時候餵了什麼" icon="🍽️" accent="accent-feed" />
-          <MenuLink to="/walks" title="遛狗紀錄" desc="路線、距離與時間" icon="🦮" accent="accent-walk" />
           <MenuLink to="/insights" title="趨勢回顧" desc="本週排泄、遛狗與就醫統計" icon="📈" accent="accent-health" />
         </>
       ) : null}

@@ -36,7 +36,7 @@
     <td align="center"><img src="docs/screenshots/health.jpg" width="240" alt="健康：排泄計數、就醫紀錄、排泄歷史"><br><sub>健康：排泄、就醫紀錄</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/foods.jpg" width="240" alt="餵食紀錄依日期分組"><br><sub>餵食紀錄，點開可編輯</sub></td>
+    <td align="center"><img src="docs/screenshots/foods.jpg" width="240" alt="紀錄分頁：餵食與遛狗切換，依日期分組"><br><sub>紀錄：餵食 / 遛狗，點開可編輯</sub></td>
     <td align="center"><img src="docs/screenshots/family.jpg" width="240" alt="家人：邀請碼與成員管理"><br><sub>家人：邀請碼、成員管理</sub></td>
     <td align="center"><img src="docs/screenshots/confirm.jpg" width="240" alt="移除家人前的確認視窗"><br><sub>危險動作都會先確認</sub></td>
   </tr>

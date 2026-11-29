@@ -320,6 +320,33 @@ body {
   border-color: rgba(226, 122, 44, 0.35);
 }
 
+/* ---------- 「紀錄」分頁的餵食 / 遛狗切換 ---------- */
+.record-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--orange-soft);
+}
+.record-tab {
+  display: block;
+  padding: 8px 0;
+  border-radius: 999px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--muted);
+  -webkit-tap-highlight-color: transparent;
+}
+.record-tab.active {
+  background: #fff;
+  color: var(--orange-dark);
+  box-shadow: 0 1px 4px rgba(43, 27, 18, 0.1);
+}
+
 /* ---------- 「更多」選單 ---------- */
 .menu-card .menu-main {
   display: flex;

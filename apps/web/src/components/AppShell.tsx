@@ -6,19 +6,24 @@ type Props = {
   children: React.ReactNode
 }
 
-// 從「更多」進去的紀錄頁，也讓「更多」分頁保持選取狀態
-const MORE_SECTION = ['/more', '/foods', '/walks', '/insights']
+// 分頁底下的子頁面，也讓該分頁保持選取狀態
+const SECTIONS: Record<string, string[]> = {
+  records: ['/foods', '/walks'],
+  more: ['/more', '/insights']
+}
 
-const NAV_ITEMS = [
-  { to: '/', label: '首頁', icon: '🏠', end: true, tone: 'nav-home' },
-  { to: '/health', label: '健康', icon: '🩺', end: false, tone: 'nav-health' },
-  { to: '/more', label: '更多', icon: '🐾', end: false, tone: 'nav-more', isMore: true }
-] as const
+const NAV_ITEMS: { to: string; label: string; icon: string; end: boolean; section?: keyof typeof SECTIONS }[] = [
+  { to: '/', label: '首頁', icon: '🏠', end: true },
+  { to: '/health', label: '健康', icon: '🩺', end: false },
+  { to: '/foods', label: '紀錄', icon: '📋', end: false, section: 'records' },
+  { to: '/more', label: '更多', icon: '🐾', end: false, section: 'more' }
+]
 
 export default function AppShell({ children }: Props) {
   const routeLocation = useLocation()
   const confirm = useConfirm()
-  const isMoreSection = MORE_SECTION.some((p) => routeLocation.pathname.startsWith(p))
+  const inSection = (section: keyof typeof SECTIONS) =>
+    SECTIONS[section].some((p) => routeLocation.pathname.startsWith(p))
 
   async function onLogout() {
     const ok = await confirm({
@@ -49,15 +54,15 @@ export default function AppShell({ children }: Props) {
 
         <main className="page-content">{children}</main>
 
-        <nav className="bottom-nav bottom-nav-3">
+        <nav className="bottom-nav">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
               className={({ isActive }) => {
-                const active = 'isMore' in item && item.isMore ? isMoreSection : isActive
-                return `nav-item ${item.tone}${active ? ' active' : ''}`
+                const active = item.section ? inSection(item.section) : isActive
+                return `nav-item${active ? ' active' : ''}`
               }}
             >
               <span className="nav-icon">{item.icon}</span>
