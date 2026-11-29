@@ -10,6 +10,14 @@ apps/api/.next-dev/
 
 # Vite
 apps/web/dist/
+# tsc -b 產生的檔案（原始碼是 vite.config.ts）
+apps/web/vite.config.js
+apps/web/vite.config.d.ts
+*.tsbuildinfo
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/
 
 # OS
 .DS_Store

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell'
-import { fetchMyDogs } from '../lib/dogs'
-import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
+import DogSwitcher from '../components/DogSwitcher'
 import { POOP_CONDITION_LABELS } from '../lib/health'
 import {
   fetchMonthlyVetCount,
@@ -10,71 +9,45 @@ import {
   fetchWeeklyWalkStats,
   formatPottyConditionSummary
 } from '../lib/stats'
-import type { DogWithRole } from '../lib/dogs'
+import { useFamilyDog } from '../lib/useFamilyDog'
+import { formatDistance } from '../lib/walks'
 
 export default function InsightsPage() {
-  const [dogs, setDogs] = useState<DogWithRole[]>([])
-  const [activeDogId, setActiveDogId] = useState<string | null>(null)
+  const { dogs, dog, dogId, switchDog } = useFamilyDog()
   const [potty, setPotty] = useState({ poop: 0, pee: 0, byCondition: { diarrhea: 0, normal: 0, soft: 0, hard: 0 } })
-  const [walks, setWalks] = useState({ count: 0, totalMinutes: 0 })
+  const [walks, setWalks] = useState({ count: 0, totalMinutes: 0, totalMeters: 0 })
   const [vetCount, setVetCount] = useState(0)
 
   useEffect(() => {
-    fetchMyDogs().then(({ data }) => {
-      setDogs(data)
-      if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
-    })
-  }, [])
-
-  useEffect(() => {
-    if (!activeDogId) return
-    Promise.all([
-      fetchWeeklyPottyStats(activeDogId),
-      fetchWeeklyWalkStats(activeDogId),
-      fetchMonthlyVetCount(activeDogId)
-    ]).then(([p, w, v]) => {
-      setPotty(p)
-      setWalks(w)
-      setVetCount(v)
-    })
-  }, [activeDogId])
+    if (!dogId) return
+    Promise.all([fetchWeeklyPottyStats(dogId), fetchWeeklyWalkStats(dogId), fetchMonthlyVetCount(dogId)]).then(
+      ([p, w, v]) => {
+        setPotty(p)
+        setWalks(w)
+        setVetCount(v)
+      }
+    )
+  }, [dogId])
 
   const condSummary = formatPottyConditionSummary(potty.byCondition)
 
   return (
     <AppShell>
-      <div className="card">
+      <div className="card accented accent-family">
         <div className="section-header">
-          <h1 className="title">趨勢回顧</h1>
+          <h1 className="title title-with-icon"><span className="title-icon">📈</span>{dog ? `${dog.name}的趨勢回顧` : '趨勢回顧'}</h1>
           <Link to="/" className="link-btn">回首頁</Link>
         </div>
-        {dogs.length > 0 ? (
-          <>
-            <div style={{ height: 10 }} />
-            <select
-              className="input"
-              value={activeDogId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value || null
-                setActiveDogId(id)
-                if (id) setPrimaryDogId(id)
-              }}
-            >
-              {dogs.map((d) => (
-                <option key={d.id} value={d.id}>{primaryDogLabel(dogs, d.id)}</option>
-              ))}
-            </select>
-          </>
-        ) : null}
+        <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} />
       </div>
 
-      {activeDogId ? (
+      {dog ? (
         <>
-          <div className="card">
-            <h2 className="title">過去 7 天排泄</h2>
+          <div className="card accented accent-health">
+            <h2 className="title title-with-icon"><span className="title-icon">💩</span>過去 7 天排泄</h2>
             <div className="stats-grid">
-              <div className="stat-item"><div className="stat-value">{potty.poop}</div><div className="stat-label">便便</div></div>
-              <div className="stat-item"><div className="stat-value">{potty.pee}</div><div className="stat-label">尿尿</div></div>
+              <div className="stat-item tone-poop"><div className="stat-value">{potty.poop}</div><div className="stat-label">便便</div></div>
+              <div className="stat-item tone-pee"><div className="stat-value">{potty.pee}</div><div className="stat-label">尿尿</div></div>
             </div>
             {condSummary ? <div className="muted" style={{ marginTop: 8 }}>{condSummary}</div> : null}
             <div className="condition-breakdown">
@@ -86,21 +59,22 @@ export default function InsightsPage() {
             </div>
           </div>
 
-          <div className="card">
-            <h2 className="title">過去 7 天遛狗</h2>
+          <div className="card accented accent-walk">
+            <h2 className="title title-with-icon"><span className="title-icon">🦮</span>過去 7 天遛狗</h2>
             <div className="stats-grid">
-              <div className="stat-item"><div className="stat-value">{walks.count}</div><div className="stat-label">次數</div></div>
-              <div className="stat-item"><div className="stat-value">{walks.totalMinutes}</div><div className="stat-label">總分鐘</div></div>
+              <div className="stat-item tone-walk"><div className="stat-value">{walks.count}</div><div className="stat-label">次數</div></div>
+              <div className="stat-item tone-time"><div className="stat-value">{walks.totalMinutes}</div><div className="stat-label">總分鐘</div></div>
             </div>
             {walks.count > 0 ? (
               <div className="muted" style={{ marginTop: 8 }}>
                 平均每次約 {Math.round(walks.totalMinutes / walks.count)} 分鐘
+                {walks.totalMeters > 0 ? ` ・ 總距離 ${formatDistance(walks.totalMeters)}` : ''}
               </div>
             ) : null}
           </div>
 
-          <div className="card">
-            <h2 className="title">本月就醫</h2>
+          <div className="card accented accent-alert">
+            <h2 className="title title-with-icon"><span className="title-icon">🏥</span>本月就醫</h2>
             <div className="stat-value" style={{ fontSize: 32 }}>{vetCount}</div>
             <div className="muted">次就醫紀錄</div>
           </div>

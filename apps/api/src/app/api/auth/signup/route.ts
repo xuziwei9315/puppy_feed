@@ -1,18 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getSupabaseAdmin } from '../../../../lib/supabaseAdmin'
-
-function accountToEmail(account: string) {
-  const trimmed = account.trim().toLowerCase()
-  if (trimmed.includes('@')) return trimmed
-  return `${trimmed}@doggo.local`
-}
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
-}
+import { allowAttempt, clientIp } from '../../../../lib/rateLimit'
+import { accountToEmail, corsHeaders } from '../../../../lib/auth'
 
 const bodySchema = z.object({
   account: z.string().trim().min(2).max(64),
@@ -39,6 +29,15 @@ export async function POST(req: Request) {
     }
 
     const { account, password } = parsed.data
+    if (!/^[\p{L}\p{N}._@+-]+$/u.test(account)) {
+      return NextResponse.json({ error: '帳號只能包含文字、數字與 . _ - @' }, { status: 400, headers: corsHeaders })
+    }
+
+    // 每個 IP 每小時 5 次、全站每小時 60 次
+    if (!(await allowAttempt(`signup:${clientIp(req)}`, 5, 60))) {
+      return NextResponse.json({ error: '註冊太頻繁，請一小時後再試' }, { status: 429, headers: corsHeaders })
+    }
+
     const email = accountToEmail(account)
 
     const { data, error } = await getSupabaseAdmin().auth.admin.createUser({

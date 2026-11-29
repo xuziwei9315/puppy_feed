@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
 import { useToast } from '../components/ToastProvider'
-import { fetchMyDogs } from '../lib/dogs'
+import DogSwitcher from '../components/DogSwitcher'
+import { useFamilyDog } from '../lib/useFamilyDog'
 import {
   SCHEDULE_LABELS,
   SCHEDULE_HINTS,
@@ -12,38 +14,38 @@ import {
   daysUntil,
   deletePottyLog,
   deleteVetVisit,
-  dueLabel,
   fetchHealthSchedules,
   fetchPottyHistory,
   fetchTodayPottyLogs,
   fetchVetVisits,
   formatDate,
-  removeLastPottyLog,
+  toLocalDateString,
   updatePottyLog,
   updateVetVisit,
   upsertHealthSchedule
 } from '../lib/health'
-import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
-import type { DogWithRole } from '../lib/dogs'
-import { fetchPendingRequestsForOwner } from '../lib/requests'
+import RecordRow, { RecordActions } from '../components/RecordRow'
+import { fromDatetimeLocal, shortTime, toDatetimeLocal } from '../lib/datetime'
+import { markOnboarding } from '../lib/onboarding'
 import type { HealthSchedule, HealthScheduleType, PoopCondition, PottyLog, VetVisit } from '../types/database'
 
 const SCHEDULE_TYPES: HealthScheduleType[] = ['combo_11', 'rabies', 'heartworm', 'flea']
 
 export default function HealthPage() {
   const { showToast } = useToast()
-  const [dogs, setDogs] = useState<DogWithRole[]>([])
-  const [activeDogId, setActiveDogId] = useState<string | null>(null)
+  const confirm = useConfirm()
+  const { dogs, dog, dogId: activeDogId, loaded, nameOf, switchDog } = useFamilyDog()
   const [poopCount, setPoopCount] = useState(0)
   const [peeCount, setPeeCount] = useState(0)
   const [pottyLogs, setPottyLogs] = useState<PottyLog[]>([])
   const [historyLogs, setHistoryLogs] = useState<PottyLog[]>([])
   const [showPoopPicker, setShowPoopPicker] = useState(false)
   const [editingPottyId, setEditingPottyId] = useState<string | null>(null)
+  const [editPottyTime, setEditPottyTime] = useState('')
+  const [editPottyCond, setEditPottyCond] = useState<PoopCondition | null>(null)
   const [editingVetId, setEditingVetId] = useState<string | null>(null)
   const [visits, setVisits] = useState<VetVisit[]>([])
   const [schedules, setSchedules] = useState<HealthSchedule[]>([])
-  const [pendingCount, setPendingCount] = useState(0)
   const [busy, setBusy] = useState(false)
 
   const [showVetForm, setShowVetForm] = useState(false)
@@ -53,6 +55,7 @@ export default function HealthPage() {
   const [visitNotes, setVisitNotes] = useState('')
 
   const [editingSchedule, setEditingSchedule] = useState<HealthScheduleType | null>(null)
+  const [showAllHistory, setShowAllHistory] = useState(false)
   const [lastDate, setLastDate] = useState('')
   const [nextDueDate, setNextDueDate] = useState('')
   const [scheduleNotes, setScheduleNotes] = useState('')
@@ -78,14 +81,6 @@ export default function HealthPage() {
   }, [])
 
   useEffect(() => {
-    Promise.all([fetchMyDogs(), fetchPendingRequestsForOwner()]).then(([{ data }, { data: pending }]) => {
-      setDogs(data)
-      setPendingCount(pending?.length ?? 0)
-      if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
-    })
-  }, [])
-
-  useEffect(() => {
     if (!activeDogId) return
     loadPotty(activeDogId)
     loadHealth(activeDogId)
@@ -105,6 +100,7 @@ export default function HealthPage() {
       return
     }
     setShowPoopPicker(false)
+    markOnboarding('triedHealth')
     await loadPotty(activeDogId)
     if (type === 'poop' && poopCondition) {
       showToast(`便便 +1（${POOP_CONDITION_LABELS[poopCondition]}）`)
@@ -115,8 +111,22 @@ export default function HealthPage() {
 
   async function onRemovePotty(type: 'poop' | 'pee') {
     if (!activeDogId) return
+    // 今天的紀錄已依時間新到舊排序，-1 就是刪掉最新那筆
+    const last = pottyLogs.find((l) => l.log_type === type)
+    if (!last) {
+      showToast('今天還沒有紀錄可以減少')
+      return
+    }
+    const label = type === 'poop' ? '便便' : '尿尿'
+    const ok = await confirm({
+      title: `${label} -1？`,
+      message: `會刪掉今天 ${shortTime(last.recorded_at)} 由${nameOf(last.user_id)}記的那筆${label}紀錄。`,
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
-    const { error } = await removeLastPottyLog(activeDogId, type)
+    const { error } = await deletePottyLog(last.id)
     setBusy(false)
     if (error) {
       showToast(error.message)
@@ -147,6 +157,7 @@ export default function HealthPage() {
       return
     }
     const wasEdit = !!editingVetId
+    markOnboarding('triedHealth')
     setShowVetForm(false)
     setEditingVetId(null)
     setVisitDate('')
@@ -157,9 +168,23 @@ export default function HealthPage() {
     showToast(wasEdit ? '就醫紀錄已更新' : '就醫紀錄已新增')
   }
 
-  function openEditVet(v: VetVisit) {
+  function openNewVet() {
+    const opening = !showVetForm
+    setShowVetForm(opening)
+    setEditingVetId(null)
+    setVisitDate(opening ? toLocalDateString(new Date()) : '')
+    setClinicName('')
+    setReason('')
+    setVisitNotes('')
+  }
+
+  function toggleEditVet(v: VetVisit) {
+    if (editingVetId === v.id) {
+      setEditingVetId(null)
+      return
+    }
+    setShowVetForm(false)
     setEditingVetId(v.id)
-    setShowVetForm(true)
     setVisitDate(v.visit_date)
     setClinicName(v.clinic_name ?? '')
     setReason(v.reason ?? '')
@@ -167,35 +192,68 @@ export default function HealthPage() {
   }
 
   async function onDeleteVet(id: string) {
-    if (!confirm('確定刪除此就醫紀錄？')) return
+    const ok = await confirm({
+      title: '刪除這筆就醫紀錄？',
+      message: '刪除後無法復原。',
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deleteVetVisit(id)
     setBusy(false)
     if (error) showToast(error.message)
     else {
+      setEditingVetId(null)
       if (activeDogId) await loadHealth(activeDogId)
       showToast('已刪除')
     }
   }
 
-  async function onUpdatePottyCondition(logId: string, cond: PoopCondition) {
+  function toggleEditPotty(log: PottyLog) {
+    if (editingPottyId === log.id) {
+      setEditingPottyId(null)
+      return
+    }
+    setEditingPottyId(log.id)
+    setEditPottyTime(toDatetimeLocal(log.recorded_at))
+    setEditPottyCond(log.poop_condition)
+  }
+
+  async function onSavePotty(log: PottyLog) {
+    const iso = fromDatetimeLocal(editPottyTime)
+    if (!iso) {
+      showToast('請填寫時間')
+      return
+    }
     setBusy(true)
-    const { error } = await updatePottyLog(logId, cond)
+    const { error } = await updatePottyLog(log.id, {
+      recordedAt: iso,
+      poopCondition: log.log_type === 'poop' ? editPottyCond ?? 'normal' : undefined
+    })
     setBusy(false)
     if (error) showToast(error.message)
     else {
       setEditingPottyId(null)
       if (activeDogId) await loadPotty(activeDogId)
-      showToast('便便狀況已更新')
+      showToast('已更新')
     }
   }
 
   async function onDeletePotty(id: string) {
+    const ok = await confirm({
+      title: '刪除這筆排泄紀錄？',
+      message: '刪除後無法復原。',
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
     setBusy(true)
     const { error } = await deletePottyLog(id)
     setBusy(false)
     if (error) showToast(error.message)
     else {
+      setEditingPottyId(null)
       if (activeDogId) await loadPotty(activeDogId)
       showToast('紀錄已刪除')
     }
@@ -225,6 +283,7 @@ export default function HealthPage() {
       return
     }
     setEditingSchedule(null)
+    markOnboarding('triedHealth')
     await loadHealth(activeDogId)
     showToast('施打紀錄已更新')
   }
@@ -232,40 +291,26 @@ export default function HealthPage() {
   const scheduleMap = new Map(schedules.map((s) => [s.schedule_type, s]))
 
   return (
-    <AppShell pendingCount={pendingCount}>
-      <div className="card">
-        <h1 className="title">健康</h1>
-        {dogs.length > 0 ? (
-          <>
-            <div style={{ height: 10 }} />
-            <select
-              className="input"
-              value={activeDogId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value || null
-                setActiveDogId(id)
-                if (id) setPrimaryDogId(id)
-              }}
-            >
-              {dogs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {primaryDogLabel(dogs, d.id)}
-                </option>
-              ))}
-            </select>
-          </>
-        ) : (
-          <div className="muted" style={{ marginTop: 8 }}>
-            請先到「更多」新增或加入狗狗
-          </div>
-        )}
-      </div>
+    <AppShell>
+      {/* 只有一隻狗時不需要頁首卡片；沒有狗或舊帳號有多隻狗時才顯示 */}
+      {loaded && (!dog || dogs.length > 1) ? (
+        <div className="card">
+          <h1 className="title title-with-icon"><span className="title-icon">🩺</span>健康</h1>
+          {dog ? (
+            <DogSwitcher dogs={dogs} dogId={activeDogId} onChange={switchDog} />
+          ) : (
+            <div className="muted" style={{ marginTop: 8 }}>
+              請先到「更多」建立狗狗，或用邀請碼加入家人的狗狗
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {activeDogId ? (
-        <div className="card">
-          <h2 className="title">今日排泄紀錄</h2>
+        <div className="card accented accent-health">
+          <h2 className="title title-with-icon"><span className="title-icon">💩</span>今日排泄紀錄</h2>
           <div className="potty-grid">
-            <div className="potty-card">
+            <div className="potty-card potty-poop">
               <div className="potty-card-head">
                 <span className="potty-emoji">💩</span>
                 <span className="potty-label">便便</span>
@@ -313,7 +358,7 @@ export default function HealthPage() {
               ) : null}
             </div>
 
-            <div className="potty-card">
+            <div className="potty-card potty-pee">
               <div className="potty-card-head">
                 <span className="potty-emoji">💧</span>
                 <span className="potty-label">尿尿</span>
@@ -345,96 +390,118 @@ export default function HealthPage() {
       {activeDogId ? (
         <div className="card">
           <div className="section-header">
-            <h2 className="title">就醫紀錄</h2>
-            <button className="btn secondary btn-sm" onClick={() => setShowVetForm(!showVetForm)}>
-              新增
+            <h2 className="title title-with-icon"><span className="title-icon">🏥</span>就醫紀錄</h2>
+            <button className="btn secondary btn-sm" onClick={openNewVet}>
+              {showVetForm ? '取消' : '新增'}
             </button>
           </div>
 
           {showVetForm ? (
-            <div style={{ marginTop: 10 }}>
-              <input className="input" type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
-              <div style={{ height: 8 }} />
-              <input className="input" value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="診所名稱" />
-              <div style={{ height: 8 }} />
-              <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="原因" />
-              <div style={{ height: 8 }} />
-              <input className="input" value={visitNotes} onChange={(e) => setVisitNotes(e.target.value)} placeholder="備註" />
-              <div style={{ height: 8 }} />
-              <button className="btn" onClick={onSaveVet} disabled={busy}>
-                儲存
-              </button>
+            <div className="rec-editor vet-new">
+              <label>
+                日期
+                <input className="input" type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
+              </label>
+              <label>
+                診所
+                <input className="input" value={clinicName} onChange={(e) => setClinicName(e.target.value)} placeholder="例如：安心動物醫院" />
+              </label>
+              <label>
+                原因
+                <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例如：年度健檢" />
+              </label>
+              <label>
+                備註
+                <input className="input" value={visitNotes} onChange={(e) => setVisitNotes(e.target.value)} placeholder="選填" />
+              </label>
+              <RecordActions busy={busy} onSave={onSaveVet} saveLabel="新增" />
             </div>
           ) : null}
 
-          {visits.length === 0 ? (
-            <div className="muted" style={{ marginTop: 8 }}>
-              尚無就醫紀錄
-            </div>
-          ) : (
-            visits.map((v) => (
-              <div key={v.id} className="health-row">
-                <div style={{ flex: 1 }}>
-                  <div className="walk-item-title">{formatDate(v.visit_date)}</div>
-                  <div className="muted">
-                    {v.clinic_name || '診所未填'}
-                    {v.reason ? ` ・ ${v.reason}` : ''}
-                  </div>
-                  {v.notes ? <div className="muted" style={{ marginTop: 4 }}>備註：{v.notes}</div> : null}
-                </div>
-                <div className="row-actions">
-                  <button className="btn secondary btn-sm" onClick={() => openEditVet(v)} disabled={busy}>編輯</button>
-                  <button className="btn secondary btn-sm" onClick={() => onDeleteVet(v.id)} disabled={busy}>刪除</button>
-                </div>
-              </div>
-            ))
-          )}
+          <div className="rec-list">
+            {visits.length === 0 ? <div className="rec-empty">尚無就醫紀錄</div> : null}
+            {visits.map((v) => (
+              <RecordRow
+                key={v.id}
+                lead={formatDate(v.visit_date).slice(5)}
+                title={`${v.clinic_name || '診所未填'}${v.reason ? ` ・ ${v.reason}` : ''}`}
+                sub={`${v.visit_date.slice(0, 4) !== String(new Date().getFullYear()) ? `${v.visit_date.slice(0, 4)} 年 ・ ` : ''}${nameOf(v.user_id)}${v.notes ? ` ・ ${v.notes}` : ''}`}
+                open={editingVetId === v.id}
+                onToggle={() => toggleEditVet(v)}
+              >
+                <label>
+                  日期
+                  <input className="input" type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
+                </label>
+                <label>
+                  診所
+                  <input className="input" value={clinicName} onChange={(e) => setClinicName(e.target.value)} />
+                </label>
+                <label>
+                  原因
+                  <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
+                </label>
+                <label>
+                  備註
+                  <input className="input" value={visitNotes} onChange={(e) => setVisitNotes(e.target.value)} />
+                </label>
+                <RecordActions busy={busy} onSave={onSaveVet} onDelete={() => onDeleteVet(v.id)} />
+              </RecordRow>
+            ))}
+          </div>
         </div>
       ) : null}
 
       {activeDogId && historyLogs.length > 0 ? (
         <div className="card">
-          <h2 className="title">排泄歷史</h2>
-          {historyLogs.map((log) => (
-            <div key={log.id} className="health-row">
-              <div style={{ flex: 1 }}>
-                <div className="walk-item-title">
-                  {log.log_type === 'poop' ? '💩 便便' : '💧 尿尿'}
-                  {log.poop_condition ? ` ・ ${POOP_CONDITION_LABELS[log.poop_condition]}` : ''}
-                </div>
-                <div className="muted">
-                  {new Date(log.recorded_at).toLocaleString('zh-TW')}
-                </div>
-              </div>
-              {log.log_type === 'poop' ? (
-                <div className="row-actions">
-                  {editingPottyId === log.id ? (
-                    <div className="poop-condition-grid compact">
+          <h2 className="title title-with-icon"><span className="title-icon">📋</span>排泄歷史</h2>
+          <div className="rec-list">
+            {(showAllHistory ? historyLogs : historyLogs.slice(0, 5)).map((log) => (
+              <RecordRow
+                key={log.id}
+                lead={<span className="rec-emoji">{log.log_type === 'poop' ? '💩' : '💧'}</span>}
+                title={`${log.log_type === 'poop' ? '便便' : '尿尿'}${log.poop_condition ? ` ・ ${POOP_CONDITION_LABELS[log.poop_condition]}` : ''}`}
+                sub={`${new Date(log.recorded_at).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' })} ${shortTime(log.recorded_at)} ・ ${nameOf(log.user_id)}`}
+                open={editingPottyId === log.id}
+                onToggle={() => toggleEditPotty(log)}
+              >
+                {log.log_type === 'poop' ? (
+                  <label>
+                    狀況
+                    <span className="rec-chips">
                       {POOP_CONDITIONS.map((c) => (
-                        <button key={c} className="poop-condition-btn" onClick={() => onUpdatePottyCondition(log.id, c)} disabled={busy}>
+                        <button
+                          key={c}
+                          type="button"
+                          className={`rec-chip${(editPottyCond ?? 'normal') === c ? ' on' : ''}`}
+                          onClick={() => setEditPottyCond(c)}
+                        >
                           {POOP_CONDITION_LABELS[c]}
                         </button>
                       ))}
-                    </div>
-                  ) : (
-                    <button className="btn secondary btn-sm" onClick={() => setEditingPottyId(log.id)} disabled={busy}>改狀況</button>
-                  )}
-                  <button className="btn secondary btn-sm" onClick={() => onDeletePotty(log.id)} disabled={busy}>刪除</button>
-                </div>
-              ) : (
-                <button className="btn secondary btn-sm" onClick={() => onDeletePotty(log.id)} disabled={busy}>刪除</button>
-              )}
-            </div>
-          ))}
+                    </span>
+                  </label>
+                ) : null}
+                <label>
+                  時間
+                  <input className="input" type="datetime-local" value={editPottyTime} onChange={(e) => setEditPottyTime(e.target.value)} />
+                </label>
+                <RecordActions busy={busy} onSave={() => onSavePotty(log)} onDelete={() => onDeletePotty(log.id)} />
+              </RecordRow>
+            ))}
+            {historyLogs.length > 5 ? (
+              <button className="rec-more" onClick={() => setShowAllHistory(!showAllHistory)}>
+                {showAllHistory ? '收起' : `看全部（${historyLogs.length} 筆）`}
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
       {activeDogId ? (
-        <div className="card">
-          <h2 className="title">疫苗與用藥提醒</h2>
-          <p className="muted schedule-intro">
-            記錄每項的施打或給藥日期，到期前會在首頁提醒你。
-          </p>
+        <div className="card accented accent-health">
+          <h2 className="title title-with-icon"><span className="title-icon">💉</span>疫苗與用藥提醒</h2>
+          <p className="muted" style={{ margin: '0 0 4px' }}>到期前 7 天會在首頁提醒。</p>
           {SCHEDULE_TYPES.map((type) => {
             const meta = SCHEDULE_HINTS[type]
             const item = scheduleMap.get(type)
@@ -442,20 +509,29 @@ export default function HealthPage() {
             const urgent = days !== null && days <= 7
             const editing = editingSchedule === type
             return (
-              <div key={type} className="schedule-card">
-                <div className="schedule-card-head">
-                  <span className="schedule-icon" aria-hidden>
-                    {meta.icon}
-                  </span>
-                  <div className="schedule-card-titles">
-                    <div className="schedule-title">{SCHEDULE_LABELS[type]}</div>
-                    <div className="schedule-summary">{meta.summary}</div>
+              <div key={type}>
+                <div className="schedule-row">
+                  <span aria-hidden>{meta.icon}</span>
+                  <div className="schedule-row-main">
+                    <div className="schedule-name">{SCHEDULE_LABELS[type]}</div>
+                    <div className="muted">
+                      {item?.next_due_date ? `下次 ${formatDate(item.next_due_date)}` : '尚未填寫'}
+                    </div>
                   </div>
-                  <span className={`pill${urgent ? ' urgent' : ''}`}>{dueLabel(days)}</span>
+                  {item?.next_due_date && days !== null ? (
+                    <span className={`pill${urgent ? ' urgent' : ''}`}>
+                      {days < 0 ? `逾期 ${-days} 天` : days === 0 ? '今天' : `${days} 天後`}
+                    </span>
+                  ) : null}
+                  {!editing ? (
+                    <button className="btn secondary btn-sm" onClick={() => openScheduleEdit(type)}>
+                      {item ? '更新' : '填寫'}
+                    </button>
+                  ) : null}
                 </div>
 
                 {editing ? (
-                  <div className="schedule-form">
+                  <div className="schedule-form rec-editor">
                     <label className="form-field">
                       <span className="field-label">上次施打／給藥日期</span>
                       <span className="field-hint">{meta.lastHint}</span>
@@ -499,32 +575,7 @@ export default function HealthPage() {
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <>
-                    <div className="schedule-status">
-                      <div className="schedule-status-row">
-                        <span className="schedule-status-label">上次</span>
-                        <span>{item?.last_date ? formatDate(item.last_date) : '尚未填寫'}</span>
-                      </div>
-                      <div className="schedule-status-row">
-                        <span className="schedule-status-label">下次</span>
-                        <span>{item?.next_due_date ? formatDate(item.next_due_date) : '尚未填寫'}</span>
-                      </div>
-                      {item?.notes ? (
-                        <div className="schedule-status-row">
-                          <span className="schedule-status-label">備註</span>
-                          <span>{item.notes}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                    <button
-                      className="btn secondary btn-sm schedule-edit-btn"
-                      onClick={() => openScheduleEdit(type)}
-                    >
-                      {item ? '更新紀錄' : '填寫紀錄'}
-                    </button>
-                  </>
-                )}
+                ) : null}
               </div>
             )
           })}

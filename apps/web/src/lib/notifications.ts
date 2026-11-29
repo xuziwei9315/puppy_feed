@@ -1,4 +1,4 @@
-import { SCHEDULE_LABELS, daysUntil, fetchHealthSchedules } from './health'
+import { SCHEDULE_LABELS, daysUntil, fetchHealthSchedules, toLocalDateString } from './health'
 import type { HealthScheduleType } from '../types/database'
 
 const REMINDER_KEY = 'doggo_notified_reminders'
@@ -14,7 +14,7 @@ export async function requestNotificationPermission(): Promise<boolean> {
 export function showLocalNotification(title: string, body: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return
   try {
-    new Notification(title, { body, icon: '/pwa-192x192.png' })
+    new Notification(title, { body, icon: '/icons/icon-192.png' })
   } catch {
     // ignore
   }
@@ -61,19 +61,19 @@ export async function fetchUpcomingReminders(dogId: string, withinDays = 7): Pro
 }
 
 export async function checkAndNotifyReminders(dogId: string, dogName: string) {
-  const ok = await requestNotificationPermission()
-  if (!ok) return
+  // 不主動跳權限詢問（會打擾使用者，瀏覽器也可能因此封鎖）；在「帳號設定」由使用者自己開啟
+  if (!('Notification' in window) || Notification.permission !== 'granted') return
 
   const reminders = await fetchUpcomingReminders(dogId, 3)
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toLocalDateString(new Date())
 
   for (const r of reminders) {
     const key = `${dogId}-${r.scheduleType}-${today}`
     if (getNotifiedSet().has(key)) continue
     const body =
       r.days <= 0
-        ? `${dogName} 的${r.label}今天到期，請安排施打！`
-        : `${dogName} 的${r.label}${r.days} 天後到期`
+        ? `${dogName}的${r.label}今天到期，請安排施打！`
+        : `${dogName}的${r.label}${r.days} 天後到期`
     showLocalNotification('Doggo Life 健康提醒', body)
     markNotified(key)
   }

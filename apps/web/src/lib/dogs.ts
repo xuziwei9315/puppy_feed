@@ -1,6 +1,8 @@
 import { supabase } from './supabase'
 import type { DogGender, DogStatus, MemberRole } from '../types/database'
 import type { DogWithRole } from './primaryDog'
+import { parseLocalDate } from './health'
+import { compressImage, fileExtension, storageErrorMessage } from './image'
 export type { DogWithRole } from './primaryDog'
 
 export async function fetchMyDogs() {
@@ -27,15 +29,6 @@ export async function fetchMyDogs() {
   return { data: dogs, error: null }
 }
 
-export async function fetchAllDogs() {
-  const { data, error } = await supabase
-    .from('dogs')
-    .select('id, name, breed, gender, birth_date, avatar_url, owner_id')
-    .order('name')
-
-  return { data: (data ?? []) as import('../types/database').Dog[], error }
-}
-
 export async function createDog(input: {
   name: string
   gender: DogGender
@@ -46,7 +39,9 @@ export async function createDog(input: {
   const userId = userData.user?.id
   if (!userId) return { data: null, error: new Error('請先登入') }
 
-  return await supabase
+  // dog_members 的 owner 列由資料庫 trigger（dogs_add_owner_member）自動建立
+  // 每個帳號只能有一隻狗，已經有狗時資料庫會拒絕（RLS）
+  const result = await supabase
     .from('dogs')
     .insert({
       owner_id: userId,
@@ -57,15 +52,10 @@ export async function createDog(input: {
     })
     .select()
     .single()
-    .then(async (result) => {
-      if (result.error || !result.data) return result
-      await supabase.from('dog_members').insert({
-        dog_id: result.data.id,
-        user_id: userId,
-        role: 'owner'
-      })
-      return result
-    })
+  if (result.error && /row-level security/i.test(result.error.message)) {
+    return { ...result, error: new Error('你已經有狗狗了，一個帳號只能有一隻狗狗') }
+  }
+  return result
 }
 
 export async function updateDogStatus(dogId: string, status: DogStatus) {
@@ -85,29 +75,34 @@ export async function updateDog(
   return await supabase.from('dogs').update(input).eq('id', dogId).select().single()
 }
 
-export async function uploadDogAvatar(dogId: string, file: File) {
-  const ext = file.name.split('.').pop() || 'jpg'
-  const path = `${dogId}/avatar-${Date.now()}.${ext}`
+export async function uploadDogAvatar(dogId: string, original: File, previousUrl?: string | null) {
+  const file = await compressImage(original, 640)
+  const path = `${dogId}/avatar-${Date.now()}.${fileExtension(file)}`
 
+  // 檔名含時間戳，不會撞名，所以不需要 upsert
   const { error: uploadErr } = await supabase.storage.from('dog-avatars').upload(path, file, {
     cacheControl: '3600',
-    upsert: true
+    contentType: file.type || undefined,
+    upsert: false
   })
+  // 以前失敗時會存 blob: URL，重新整理或換裝置就壞掉，改為直接回報錯誤
+  if (uploadErr) return { data: null, error: new Error(storageErrorMessage(uploadErr.message)) }
 
-  let avatarUrl: string
-  if (uploadErr) {
-    avatarUrl = URL.createObjectURL(file)
-  } else {
-    const { data: urlData } = supabase.storage.from('dog-avatars').getPublicUrl(path)
-    avatarUrl = urlData.publicUrl
+  const { data: urlData } = supabase.storage.from('dog-avatars').getPublicUrl(path)
+  const result = await updateDog(dogId, { avatar_url: urlData.publicUrl })
+
+  // 換成功後刪掉舊頭貼，避免 Storage 越堆越多
+  const marker = '/storage/v1/object/public/dog-avatars/'
+  if (!result.error && previousUrl?.includes(marker)) {
+    const oldPath = decodeURIComponent(previousUrl.slice(previousUrl.indexOf(marker) + marker.length))
+    if (oldPath !== path) await supabase.storage.from('dog-avatars').remove([oldPath])
   }
-
-  return await updateDog(dogId, { avatar_url: avatarUrl })
+  return result
 }
 
 export function calcAge(birthDate: string | null) {
   if (!birthDate) return null
-  const b = new Date(birthDate)
+  const b = parseLocalDate(birthDate)
   if (Number.isNaN(b.getTime())) return null
   const now = new Date()
   let y = now.getFullYear() - b.getFullYear()

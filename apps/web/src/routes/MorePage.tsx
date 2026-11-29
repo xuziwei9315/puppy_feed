@@ -1,72 +1,56 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
-import { fetchPendingRequestsForOwner } from '../lib/requests'
+import { useFamilyDog } from '../lib/useFamilyDog'
+
+type Accent = 'accent-feed' | 'accent-walk' | 'accent-health' | 'accent-family' | 'accent-alert'
+
+function MenuLink({ to, title, desc, icon, accent }: { to: string; title: string; desc: string; icon: string; accent: Accent }) {
+  return (
+    <Link to={to} className={`menu-card ${accent}`}>
+      <div className="menu-main">
+        <span className="menu-icon" aria-hidden>
+          {icon}
+        </span>
+        <div>
+          <div className="menu-card-title">{title}</div>
+          <div className="muted">{desc}</div>
+        </div>
+      </div>
+      <span className="menu-arrow">›</span>
+    </Link>
+  )
+}
 
 export default function MorePage() {
-  const [pendingCount, setPendingCount] = useState(0)
-
-  useEffect(() => {
-    fetchPendingRequestsForOwner().then(({ data }) => setPendingCount(data?.length ?? 0))
-  }, [])
+  const { dog, loaded } = useFamilyDog()
 
   return (
-    <AppShell pendingCount={pendingCount}>
+    <AppShell>
       <div className="card">
-        <h1 className="title">更多</h1>
-        <p className="muted">管理狗狗、申請與帳號相關功能。</p>
+        <div className="section-header">
+          <h1 className="title title-with-icon">
+            <span className="title-icon">🐾</span>更多
+          </h1>
+        </div>
       </div>
 
-      <Link to="/more/create-dog" className="menu-card">
-        <div>
-          <div className="menu-card-title">新增狗狗</div>
-          <div className="muted">建立新狗狗並成為主人</div>
-        </div>
-        <span className="menu-arrow">›</span>
-      </Link>
+      {loaded && !dog ? (
+        <>
+          <MenuLink to="/more/create-dog" title="建立我家狗狗" desc="第一位家人先建立，再邀請其他家人" icon="🐶" accent="accent-feed" />
+          <MenuLink to="/more/join" title="用邀請碼加入" desc="家人已經在用了？輸入邀請碼加入" icon="💌" accent="accent-family" />
+        </>
+      ) : null}
 
-      <Link to="/more/join" className="menu-card">
-        <div>
-          <div className="menu-card-title">加入狗狗</div>
-          <div className="muted">瀏覽系統中的狗狗，申請共同扶養</div>
-        </div>
-        <span className="menu-arrow">›</span>
-      </Link>
+      {dog ? (
+        <>
+          <MenuLink to="/more/members" title="家人" desc="邀請家人一起記錄、管理家人" icon="🏠" accent="accent-family" />
+          <MenuLink to="/foods" title="餵食紀錄" desc="誰在什麼時候餵了什麼" icon="🍽️" accent="accent-feed" />
+          <MenuLink to="/walks" title="遛狗紀錄" desc="路線、距離與時間" icon="🦮" accent="accent-walk" />
+          <MenuLink to="/insights" title="趨勢回顧" desc="本週排泄、遛狗與就醫統計" icon="📈" accent="accent-health" />
+        </>
+      ) : null}
 
-      <Link to="/more/members" className="menu-card">
-        <div>
-          <div className="menu-card-title">成員與狗狗管理</div>
-          <div className="muted">查看共同扶養者、移除成員或刪除狗狗</div>
-        </div>
-        <span className="menu-arrow">›</span>
-      </Link>
-
-      <Link to="/more/requests" className="menu-card">
-        <div>
-          <div className="menu-card-title">
-            共同扶養申請
-            {pendingCount > 0 ? <span className="nav-badge inline-badge">{pendingCount}</span> : null}
-          </div>
-          <div className="muted">審核申請或查看自己的申請紀錄</div>
-        </div>
-        <span className="menu-arrow">›</span>
-      </Link>
-
-      <Link to="/insights" className="menu-card">
-        <div>
-          <div className="menu-card-title">趨勢回顧</div>
-          <div className="muted">本週排泄、遛狗與就醫統計</div>
-        </div>
-        <span className="menu-arrow">›</span>
-      </Link>
-
-      <Link to="/more/account" className="menu-card">
-        <div>
-          <div className="menu-card-title">帳號設定</div>
-          <div className="muted">修改密碼、顯示名稱與推播提醒</div>
-        </div>
-        <span className="menu-arrow">›</span>
-      </Link>
+      <MenuLink to="/more/account" title="帳號設定" desc="顯示名稱、密碼、救援碼與推播提醒" icon="⚙️" accent="accent-alert" />
     </AppShell>
   )
 }

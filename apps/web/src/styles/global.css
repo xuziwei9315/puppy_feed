@@ -852,7 +852,7 @@ a {
   border: 1px solid var(--border);
 }
 
-.walk-map svg {
+.walk-map > svg {
   width: 100%;
   height: 160px;
   display: block;
@@ -1014,3 +1014,89 @@ a {
   white-space: nowrap;
 }
 
+
+/* ---- 家庭共養 ---- */
+.feed-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.feed-summary .stat-value {
+  font-size: 34px;
+  min-width: 40px;
+  text-align: center;
+}
+
+.record-by {
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.invite-code {
+  margin: 12px 0;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--brand-2);
+  background: rgba(176, 122, 84, 0.08);
+  text-align: center;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--brand);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  user-select: all;
+}
+
+.invite-input {
+  text-align: center;
+  font-size: 22px;
+  letter-spacing: 3px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  text-transform: uppercase;
+}
+
+.recovery-code {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(45, 90, 58, 0.08);
+  border: 1px solid rgba(45, 90, 58, 0.3);
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  user-select: all;
+  word-break: break-all;
+}
+
+.walk-map-leaflet {
+  width: 100%;
+  height: 220px;
+  background: #eadbc8;
+  z-index: 0;
+}
+
+.food-thumb-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: rgba(176, 122, 84, 0.1);
+}
+
+.food-preview {
+  align-items: center;
+}
+
+.pill-wrap {
+  white-space: normal;
+  line-height: 1.5;
+  border-radius: 14px;
+  padding: 8px 12px;
+  display: block;
+}

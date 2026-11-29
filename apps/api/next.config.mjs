@@ -1,8 +1,14 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  reactStrictMode: true,
-  // 本機 Windows 用 .next-dev，避免 .next/trace 被鎖檔；Vercel 必須用預設 .next
-  ...(process.env.VERCEL ? {} : { distDir: '.next-dev' })
-}
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js'
 
-export default nextConfig
+/**
+ * 開發伺服器用 .next-dev，build / start 用預設的 .next（Vercel 也必須用 .next）。
+ * 兩者分開，才不會在 Windows 上互搶 .next/trace，或 build 時把正在跑的 dev server 弄壞。
+ * @param {string} phase
+ * @returns {import('next').NextConfig}
+ */
+export default function nextConfig(phase) {
+  return {
+    reactStrictMode: true,
+    ...(phase === PHASE_DEVELOPMENT_SERVER && !process.env.VERCEL ? { distDir: '.next-dev' } : {})
+  }
+}

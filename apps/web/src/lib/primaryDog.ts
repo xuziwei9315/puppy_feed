@@ -19,5 +19,5 @@ export function setPrimaryDogId(dogId: string) {
 export function primaryDogLabel(dogs: DogWithRole[], activeId: string | null) {
   const dog = dogs.find((d) => d.id === activeId)
   if (!dog) return ''
-  return dog.member_role === 'owner' ? `${dog.name}（我的狗狗）` : `${dog.name}（共同扶養）`
+  return dog.member_role === 'owner' ? `${dog.name}（我是主人）` : `${dog.name}（家人）`
 }

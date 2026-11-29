@@ -12,7 +12,9 @@ export function getSupabaseAdmin(): SupabaseClient {
   }
 
   client = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false }
+    auth: { persistSession: false, autoRefreshToken: false },
+    // Next.js 會快取 fetch 的結果；資料庫查詢一律要拿最新資料（否則排程會讀到舊的訂閱、成員）
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) }
   })
   return client
 }

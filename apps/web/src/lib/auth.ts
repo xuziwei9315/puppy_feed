@@ -1,3 +1,4 @@
+import { disablePush } from './push'
 import { supabase } from './supabase'
 import { registerAccount } from './api'
 
@@ -25,11 +26,10 @@ export async function signInWithPassword(account: string, password: string) {
       (result.data.user.user_metadata?.username as string | undefined)?.trim() ||
       account.trim() ||
       email.replace('@doggo.local', '')
-    await supabase.from('profiles').upsert({
-      id: result.data.user.id,
-      display_name: username,
-      updated_at: new Date().toISOString()
-    })
+    // 只在還沒有 profile 時建立；不能覆寫使用者自己改過的顯示名稱
+    await supabase
+      .from('profiles')
+      .upsert({ id: result.data.user.id, display_name: username }, { onConflict: 'id', ignoreDuplicates: true })
   }
   return result
 }
@@ -48,11 +48,9 @@ export async function signUpWithPassword(account: string, password: string) {
   }
 
   if (result.data.user) {
-    await supabase.from('profiles').upsert({
-      id: result.data.user.id,
-      display_name: username,
-      updated_at: new Date().toISOString()
-    })
+    await supabase
+      .from('profiles')
+      .upsert({ id: result.data.user.id, display_name: username }, { onConflict: 'id', ignoreDuplicates: true })
   }
 
   return result
@@ -129,8 +127,25 @@ export async function fetchDisplayName() {
   return data?.display_name ?? null
 }
 
+/**
+ * 只登出這台裝置；預設的 global 會把同帳號在其他手機、平板上也一起登出。
+ * 登出前先取消這台裝置的推播（否則登出後還會收到狗狗的提醒），
+ * 並清掉這台裝置記住的個人狀態，下一個登入的家人才不會沿用。
+ */
 export async function signOut() {
-  return await supabase.auth.signOut()
+  try {
+    await disablePush()
+  } catch {
+    // 推播取消失敗不影響登出
+  }
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('doggo_')) localStorage.removeItem(key)
+    }
+  } catch {
+    // localStorage 不能用就略過
+  }
+  return await supabase.auth.signOut({ scope: 'local' })
 }
 
 export const PENDING_SIGNUP_KEY = 'doggo_pending_signup'

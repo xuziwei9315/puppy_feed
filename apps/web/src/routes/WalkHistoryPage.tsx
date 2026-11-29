@@ -1,133 +1,161 @@
 import { Link } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
+import DogSwitcher from '../components/DogSwitcher'
+import RecordRow, { RecordActions } from '../components/RecordRow'
 import WalkMap from '../components/WalkMap'
 import { useToast } from '../components/ToastProvider'
-import { fetchMyDogs } from '../lib/dogs'
-import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
-import { deleteWalk, fetchRecentWalks, formatDuration, formatWalkDate, formatWalkTime, updateWalkNotes } from '../lib/walks'
-import type { DogWithRole } from '../lib/dogs'
+import { fromDatetimeLocal, groupByDay, shortTime, toDatetimeLocal } from '../lib/datetime'
+import { useFamilyDog } from '../lib/useFamilyDog'
+import { deleteWalk, fetchRecentWalks, formatDistance, routeDistanceMeters, updateWalk } from '../lib/walks'
 import type { Walk } from '../types/database'
+
+function minutesOf(w: Walk) {
+  if (!w.ended_at) return null
+  return Math.max(0, Math.round((Date.parse(w.ended_at) - Date.parse(w.started_at)) / 60000))
+}
 
 export default function WalkHistoryPage() {
   const { showToast } = useToast()
-  const [dogs, setDogs] = useState<DogWithRole[]>([])
-  const [activeDogId, setActiveDogId] = useState<string | null>(null)
+  const confirm = useConfirm()
+  const { dogs, dog, dogId, loaded, isOwner, myUserId, nameOf, switchDog } = useFamilyDog()
   const [walks, setWalks] = useState<Walk[]>([])
-  const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [editStart, setEditStart] = useState('')
+  const [editEnd, setEditEnd] = useState('')
   const [editNotes, setEditNotes] = useState('')
   const [busy, setBusy] = useState(false)
 
-  function reload(dogId: string) {
-    fetchRecentWalks(dogId, 50).then(({ data }) => setWalks((data as Walk[]) ?? []))
-  }
-
-  useEffect(() => {
-    fetchMyDogs().then(({ data }) => {
-      setDogs(data)
-      if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
-    })
+  const reload = useCallback(async (id: string) => {
+    const { data } = await fetchRecentWalks(id, 50)
+    setWalks((data as Walk[]) ?? [])
   }, [])
 
   useEffect(() => {
-    if (!activeDogId) return
-    reload(activeDogId)
-  }, [activeDogId])
+    if (dogId) reload(dogId)
+  }, [dogId, reload])
 
-  async function onDelete(id: string) {
-    if (!confirm('確定刪除此遛狗紀錄？')) return
-    setBusy(true)
-    const { error } = await deleteWalk(id)
-    setBusy(false)
-    if (error) showToast(error.message)
-    else {
-      setWalks((prev) => prev.filter((w) => w.id !== id))
-      showToast('已刪除')
+  function toggle(w: Walk) {
+    if (openId === w.id) {
+      setOpenId(null)
+      return
     }
+    setOpenId(w.id)
+    setEditStart(toDatetimeLocal(w.started_at))
+    setEditEnd(w.ended_at ? toDatetimeLocal(w.ended_at) : '')
+    setEditNotes(w.notes ?? '')
   }
 
-  async function onSaveNotes(id: string) {
-    setBusy(true)
-    const { error } = await updateWalkNotes(id, editNotes)
-    setBusy(false)
-    if (error) showToast(error.message)
-    else {
-      setEditingId(null)
-      if (activeDogId) reload(activeDogId)
-      showToast('備註已更新')
+  async function onSave(w: Walk) {
+    const startedAt = fromDatetimeLocal(editStart)
+    const endedAt = fromDatetimeLocal(editEnd)
+    if (!startedAt || !endedAt) {
+      showToast('請填寫開始與結束時間')
+      return
     }
+    setBusy(true)
+    const { error } = await updateWalk(w.id, { startedAt, endedAt, notes: editNotes })
+    setBusy(false)
+    if (error) {
+      showToast(error.message)
+      return
+    }
+    setOpenId(null)
+    if (dogId) await reload(dogId)
+    showToast('已更新')
   }
+
+  async function onDelete(w: Walk) {
+    const mins = minutesOf(w)
+    const ok = await confirm({
+      title: '刪除這筆遛狗紀錄？',
+      message: `${shortTime(w.started_at)}${mins !== null ? `・${mins} 分鐘` : ''}，連同路線一起刪除，無法復原。`,
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
+    setBusy(true)
+    const { error } = await deleteWalk(w.id)
+    setBusy(false)
+    if (error) {
+      showToast(error.message)
+      return
+    }
+    setOpenId(null)
+    setWalks((prev) => prev.filter((x) => x.id !== w.id))
+    showToast('已刪除')
+  }
+
+  const groups = groupByDay(walks, (w) => w.started_at)
 
   return (
     <AppShell>
       <div className="card">
         <div className="section-header">
-          <h1 className="title">遛狗紀錄</h1>
-          <Link to="/" className="link-btn">回首頁</Link>
+          <h1 className="title title-with-icon">
+            <span className="title-icon">🦮</span>遛狗紀錄
+          </h1>
+          <Link to="/" className="link-btn">
+            回首頁
+          </Link>
         </div>
-        {dogs.length > 0 ? (
-          <>
-            <div style={{ height: 10 }} />
-            <select
-              className="input"
-              value={activeDogId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value || null
-                setActiveDogId(id)
-                if (id) setPrimaryDogId(id)
-              }}
-            >
-              {dogs.map((d) => (
-                <option key={d.id} value={d.id}>{primaryDogLabel(dogs, d.id)}</option>
-              ))}
-            </select>
-          </>
-        ) : (
-          <div className="muted" style={{ marginTop: 8 }}>還沒有狗狗紀錄</div>
-        )}
+        {dog ? <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} /> : null}
       </div>
 
-      {walks.length === 0 ? (
-        <div className="card"><div className="muted">尚無遛狗紀錄</div></div>
-      ) : (
-        walks.map((w) => (
-          <div key={w.id} className="card">
-            <div className="walk-item">
-              <div style={{ flex: 1 }}>
-                <div className="walk-item-title">{formatWalkDate(w.started_at)}</div>
-                <div className="muted">
-                  {formatWalkTime(w.started_at)}
-                  {w.ended_at ? ` – ${formatWalkTime(w.ended_at)}` : ' – 進行中'}
-                </div>
-                <div className="muted" style={{ marginTop: 4 }}>
-                  {w.is_manual ? '手動新增' : '計時器'}
-                  {(w.route_points?.length ?? 0) > 0 ? ` ・ ${w.route_points.length} 個定位點` : ''}
-                </div>
-                {w.notes ? <div className="muted" style={{ marginTop: 4 }}>備註：{w.notes}</div> : null}
-              </div>
-              <span className="pill">{formatDuration(w.started_at, w.ended_at)}</span>
-            </div>
-            <div className="row" style={{ marginTop: 10 }}>
-              {(w.route_points?.length ?? 0) >= 2 ? (
-                <button className="btn secondary btn-sm" onClick={() => setExpandedId(expandedId === w.id ? null : w.id)}>
-                  {expandedId === w.id ? '隱藏地圖' : '查看地圖'}
-                </button>
-              ) : null}
-              <button className="btn secondary btn-sm" onClick={() => { setEditingId(w.id); setEditNotes(w.notes ?? '') }} disabled={busy}>編輯備註</button>
-              <button className="btn secondary btn-sm" onClick={() => onDelete(w.id)} disabled={busy}>刪除</button>
-            </div>
-            {expandedId === w.id ? <WalkMap points={w.route_points ?? []} /> : null}
-            {editingId === w.id ? (
-              <div style={{ marginTop: 10 }}>
-                <input className="input" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} placeholder="備註" />
-                <div style={{ height: 8 }} />
-                <button className="btn" onClick={() => onSaveNotes(w.id)} disabled={busy}>儲存備註</button>
-              </div>
-            ) : null}
+      {loaded && !dog ? <div className="rec-list rec-empty">還沒有狗狗</div> : null}
+      {dog && walks.length === 0 ? <div className="rec-list rec-empty">還沒有遛狗紀錄</div> : null}
+
+      {groups.map((g) => (
+        <div key={g.heading} className="rec-group">
+          <div className="rec-day">
+            <span>{g.heading}</span>
+            <span>{g.items.length} 次</span>
           </div>
-        ))
-      )}
+          <div className="rec-list">
+            {g.items.map((w) => {
+              const mins = minutesOf(w)
+              const meters = routeDistanceMeters(w.route_points)
+              const canEdit = (isOwner || w.user_id === myUserId) && !!w.ended_at
+              const hasRoute = (w.route_points?.length ?? 0) >= 2
+              return (
+                <RecordRow
+                  key={w.id}
+                  lead={shortTime(w.started_at)}
+                  title={
+                    mins === null
+                      ? '進行中'
+                      : `${mins} 分鐘${meters > 0 ? ` ・ ${formatDistance(meters)}` : ''}`
+                  }
+                  sub={`${nameOf(w.user_id)}${w.is_manual ? ' ・ 手動新增' : ''}${w.notes ? ` ・ ${w.notes}` : ''}`}
+                  open={openId === w.id}
+                  editable={canEdit || hasRoute}
+                  onToggle={() => toggle(w)}
+                >
+                  {hasRoute ? <WalkMap points={w.route_points} /> : null}
+                  {canEdit ? (
+                  <>
+                  <label>
+                    開始
+                    <input className="input" type="datetime-local" value={editStart} onChange={(e) => setEditStart(e.target.value)} />
+                  </label>
+                  <label>
+                    結束
+                    <input className="input" type="datetime-local" value={editEnd} onChange={(e) => setEditEnd(e.target.value)} />
+                  </label>
+                  <label>
+                    備註
+                    <input className="input" value={editNotes} onChange={(e) => setEditNotes(e.target.value)} placeholder="例如：在公園遇到柯基朋友" />
+                  </label>
+                  <RecordActions busy={busy} onSave={() => onSave(w)} onDelete={() => onDelete(w)} />
+                  </>
+                  ) : null}
+                </RecordRow>
+              )
+            })}
+          </div>
+        </div>
+      ))}
     </AppShell>
   )
 }

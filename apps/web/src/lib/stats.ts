@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
-import { POOP_CONDITION_LABELS } from './health'
-import type { PoopCondition, PottyType } from '../types/database'
+import { POOP_CONDITION_LABELS, toLocalDateString } from './health'
+import { routeDistanceMeters } from './walks'
+import type { PoopCondition, RoutePoint } from '../types/database'
 
 export type WeeklyPottyStats = {
   poop: number
@@ -11,6 +12,7 @@ export type WeeklyPottyStats = {
 export type WeeklyWalkStats = {
   count: number
   totalMinutes: number
+  totalMeters: number
 }
 
 export async function fetchWeeklyPottyStats(dogId: string): Promise<WeeklyPottyStats> {
@@ -54,19 +56,21 @@ export async function fetchWeeklyWalkStats(dogId: string): Promise<WeeklyWalkSta
 
   const { data } = await supabase
     .from('walks')
-    .select('started_at, ended_at')
+    .select('started_at, ended_at, route_points')
     .eq('dog_id', dogId)
     .gte('started_at', start.toISOString())
     .not('ended_at', 'is', null)
 
   let totalMinutes = 0
+  let totalMeters = 0
   for (const w of data ?? []) {
     if (!w.ended_at) continue
     const ms = new Date(w.ended_at).getTime() - new Date(w.started_at).getTime()
     totalMinutes += Math.max(0, Math.floor(ms / 60000))
+    totalMeters += routeDistanceMeters(w.route_points as RoutePoint[] | null)
   }
 
-  return { count: data?.length ?? 0, totalMinutes }
+  return { count: data?.length ?? 0, totalMinutes, totalMeters }
 }
 
 export async function fetchMonthlyVetCount(dogId: string) {
@@ -78,7 +82,8 @@ export async function fetchMonthlyVetCount(dogId: string) {
     .from('vet_visits')
     .select('*', { count: 'exact', head: true })
     .eq('dog_id', dogId)
-    .gte('visit_date', start.toISOString().slice(0, 10))
+    // 本地日期；用 toISOString 在台灣會變成上個月最後一天
+    .gte('visit_date', toLocalDateString(start))
 
   return count ?? 0
 }

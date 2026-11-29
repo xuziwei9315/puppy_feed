@@ -59,8 +59,47 @@ export async function isDogOwner(dogId: string) {
 }
 
 export async function removeDogMember(memberId: string) {
-  const { error } = await supabase.from('dog_members').delete().eq('id', memberId)
-  return { error }
+  const { data, error } = await supabase.from('dog_members').delete().eq('id', memberId).select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('沒有權限移除此成員') }
+  return { error: null }
+}
+
+/** 用邀請碼加入家人的狗狗，成功回傳 dog id */
+export async function joinWithInviteCode(code: string) {
+  const { data, error } = await supabase.rpc('join_dog_with_code', { p_code: code })
+  if (error) return { dogId: null, error: new Error(error.message) }
+  return { dogId: data as string, error: null }
+}
+
+/** 主人更換邀請碼（舊的立刻失效） */
+export async function regenerateInviteCode(dogId: string) {
+  const { data, error } = await supabase.rpc('regenerate_invite_code', { p_dog_id: dogId })
+  if (error) return { code: null, error: new Error(error.message) }
+  return { code: data as string, error: null }
+}
+
+/** 顯示用：ABCD-EFGH */
+export function formatInviteCode(code: string) {
+  return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code
+}
+
+/** 家人自行退出 */
+export async function leaveDog(dogId: string) {
+  const { data: userData } = await supabase.auth.getUser()
+  const userId = userData.user?.id
+  if (!userId) return { error: new Error('請先登入') }
+
+  const { data, error } = await supabase
+    .from('dog_members')
+    .delete()
+    .eq('dog_id', dogId)
+    .eq('user_id', userId)
+    .eq('role', 'caretaker')
+    .select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('主人無法退出，請改用刪除狗狗') }
+  return { error: null }
 }
 
 export async function deleteDog(dogId: string) {

@@ -1,136 +1,152 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppShell from '../components/AppShell'
+import { useConfirm } from '../components/ConfirmProvider'
+import DogSwitcher from '../components/DogSwitcher'
 import PhotoModal from '../components/PhotoModal'
+import RecordRow, { RecordActions } from '../components/RecordRow'
 import { useToast } from '../components/ToastProvider'
-import { fetchMyDogs } from '../lib/dogs'
-import { pickPrimaryDogId, setPrimaryDogId, primaryDogLabel } from '../lib/primaryDog'
-import {
-  deleteFoodRecord,
-  fetchFoodRecords,
-  formatFoodTime,
-  getTodayRecords,
-  groupFoodByDate
-} from '../lib/foods'
-import type { DogWithRole } from '../lib/dogs'
+import { fromDatetimeLocal, groupByDay, shortTime, toDatetimeLocal } from '../lib/datetime'
+import { deleteFoodRecord, feedingTitle, fetchFoodRecords, updateFoodRecord } from '../lib/foods'
+import { useFamilyDog } from '../lib/useFamilyDog'
 import type { FoodRecord } from '../types/database'
 
 export default function FoodHistoryPage() {
   const { showToast } = useToast()
-  const [dogs, setDogs] = useState<DogWithRole[]>([])
-  const [activeDogId, setActiveDogId] = useState<string | null>(null)
+  const confirm = useConfirm()
+  const { dogs, dog, dogId, loaded, isOwner, myUserId, nameOf, switchDog } = useFamilyDog()
   const [records, setRecords] = useState<FoodRecord[]>([])
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [editTime, setEditTime] = useState('')
+  const [editNote, setEditNote] = useState('')
   const [preview, setPreview] = useState<FoodRecord | null>(null)
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    fetchMyDogs().then(({ data }) => {
-      setDogs(data)
-      if (data.length > 0) setActiveDogId(pickPrimaryDogId(data))
-    })
+  const reload = useCallback(async (id: string) => {
+    const { data } = await fetchFoodRecords(id, 100)
+    setRecords((data as FoodRecord[]) ?? [])
   }, [])
 
   useEffect(() => {
-    if (!activeDogId) return
-    fetchFoodRecords(activeDogId, 100).then(({ data }) => setRecords((data as FoodRecord[]) ?? []))
-  }, [activeDogId])
+    if (dogId) reload(dogId)
+  }, [dogId, reload])
 
-  async function onDelete(id: string) {
-    if (!confirm('確定刪除此食物紀錄？')) return
-    setBusy(true)
-    const { error } = await deleteFoodRecord(id)
-    setBusy(false)
-    if (error) showToast(error.message)
-    else {
-      setRecords((prev) => prev.filter((r) => r.id !== id))
-      showToast('已刪除')
+  function toggle(r: FoodRecord) {
+    if (openId === r.id) {
+      setOpenId(null)
+      return
     }
+    setOpenId(r.id)
+    setEditTime(toDatetimeLocal(r.recorded_at))
+    setEditNote(r.note ?? r.recognition_label ?? '')
   }
 
-  const today = new Date().toLocaleDateString('zh-TW')
-  const todayRecords = getTodayRecords(records)
-  const otherGroups = groupFoodByDate(records).filter((g) => g.date !== today)
-
-  function renderRow(r: FoodRecord) {
-    return (
-      <div key={r.id} className="record-table-row">
-        <span onClick={() => setPreview(r)}>{formatFoodTime(r.recorded_at)}</span>
-        <span onClick={() => setPreview(r)}>{r.recognition_label ?? '—'}</span>
-        <span className="record-actions">
-          <button className="thumb-btn" onClick={() => setPreview(r)}>
-            <img src={r.image_url} alt="" />
-          </button>
-          <button className="btn secondary btn-sm" onClick={() => onDelete(r.id)} disabled={busy}>刪除</button>
-        </span>
-      </div>
-    )
+  async function onSave(r: FoodRecord) {
+    const iso = fromDatetimeLocal(editTime)
+    if (!iso) {
+      showToast('請填寫時間')
+      return
+    }
+    setBusy(true)
+    const { error } = await updateFoodRecord(r.id, { note: editNote, recordedAt: iso })
+    setBusy(false)
+    if (error) {
+      showToast(error.message)
+      return
+    }
+    setOpenId(null)
+    if (dogId) await reload(dogId)
+    showToast('已更新')
   }
+
+  async function onDelete(r: FoodRecord) {
+    const ok = await confirm({
+      title: '刪除這筆餵食紀錄？',
+      message: `${shortTime(r.recorded_at)} ${feedingTitle(r)}，刪除後無法復原。`,
+      confirmLabel: '刪除',
+      danger: true
+    })
+    if (!ok) return
+    setBusy(true)
+    const { error } = await deleteFoodRecord(r)
+    setBusy(false)
+    if (error) {
+      showToast(error.message)
+      return
+    }
+    setOpenId(null)
+    setRecords((prev) => prev.filter((x) => x.id !== r.id))
+    showToast('已刪除')
+  }
+
+  const groups = groupByDay(records, (r) => r.recorded_at)
 
   return (
     <AppShell>
       <div className="card">
         <div className="section-header">
-          <h1 className="title">食物紀錄</h1>
-          <Link to="/" className="link-btn">回首頁</Link>
+          <h1 className="title title-with-icon">
+            <span className="title-icon">🍽️</span>餵食紀錄
+          </h1>
+          <Link to="/" className="link-btn">
+            回首頁
+          </Link>
         </div>
-        {dogs.length > 0 ? (
-          <>
-            <div style={{ height: 10 }} />
-            <select
-              className="input"
-              value={activeDogId ?? ''}
-              onChange={(e) => {
-                const id = e.target.value || null
-                setActiveDogId(id)
-                if (id) setPrimaryDogId(id)
-              }}
-            >
-              {dogs.map((d) => (
-                <option key={d.id} value={d.id}>{primaryDogLabel(dogs, d.id)}</option>
-              ))}
-            </select>
-          </>
-        ) : (
-          <div className="muted" style={{ marginTop: 8 }}>還沒有狗狗</div>
-        )}
+        {dog ? <DogSwitcher dogs={dogs} dogId={dogId} onChange={switchDog} /> : null}
       </div>
 
-      {todayRecords.length > 0 ? (
-        <div className="card">
-          <h2 className="title">今日 ({todayRecords.length})</h2>
-          <div className="record-table">
-            <div className="record-table-head">
-              <span>時間</span>
-              <span>辨識結果</span>
-              <span>操作</span>
-            </div>
-            {todayRecords.map(renderRow)}
-          </div>
-        </div>
-      ) : null}
+      {loaded && !dog ? <div className="rec-list rec-empty">還沒有狗狗</div> : null}
+      {dog && records.length === 0 ? <div className="rec-list rec-empty">還沒有餵食紀錄，在首頁記一筆吧</div> : null}
 
-      {otherGroups.map((group) => (
-        <div key={group.date} className="card">
-          <h2 className="title">{group.date}</h2>
-          <div className="record-table">
-            <div className="record-table-head">
-              <span>時間</span>
-              <span>辨識結果</span>
-              <span>操作</span>
-            </div>
-            {group.items.map(renderRow)}
+      {groups.map((g) => (
+        <div key={g.heading} className="rec-group">
+          <div className="rec-day">
+            <span>{g.heading}</span>
+            <span>{g.items.length} 次</span>
+          </div>
+          <div className="rec-list">
+            {g.items.map((r) => {
+              const canEdit = isOwner || r.user_id === myUserId
+              return (
+                <RecordRow
+                  key={r.id}
+                  lead={shortTime(r.recorded_at)}
+                  title={feedingTitle(r)}
+                  sub={nameOf(r.user_id)}
+                  trail={r.image_url ? <img src={r.image_url} alt="" /> : null}
+                  open={openId === r.id}
+                  editable={canEdit}
+                  onToggle={() => toggle(r)}
+                >
+                  {r.image_url ? (
+                    <button type="button" className="rec-photo" onClick={() => setPreview(r)}>
+                      <img src={r.image_url} alt={feedingTitle(r)} />
+                    </button>
+                  ) : null}
+                  <label>
+                    吃了什麼
+                    <input
+                      className="input"
+                      value={editNote}
+                      maxLength={100}
+                      onChange={(e) => setEditNote(e.target.value)}
+                      placeholder="例如：乾糧一碗"
+                    />
+                  </label>
+                  <label>
+                    時間
+                    <input className="input" type="datetime-local" value={editTime} onChange={(e) => setEditTime(e.target.value)} />
+                  </label>
+                  <RecordActions busy={busy} onSave={() => onSave(r)} onDelete={() => onDelete(r)} />
+                </RecordRow>
+              )
+            })}
           </div>
         </div>
       ))}
 
-      {records.length === 0 ? (
-        <div className="card">
-          <div className="muted">尚無食物紀錄，可在首頁拍照上傳。</div>
-        </div>
-      ) : null}
-
-      {preview ? (
-        <PhotoModal src={preview.image_url} alt={preview.recognition_label ?? '食物照片'} onClose={() => setPreview(null)} />
+      {preview?.image_url ? (
+        <PhotoModal src={preview.image_url} alt={feedingTitle(preview)} onClose={() => setPreview(null)} />
       ) : null}
     </AppShell>
   )
