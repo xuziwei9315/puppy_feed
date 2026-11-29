@@ -69,6 +69,18 @@ export async function deleteFoodRecord(record: Pick<FoodRecord, 'id' | 'image_ur
   if (path) await supabase.storage.from('food-images').remove([path])
   return { error: null }
 }
+/** 修改餵食紀錄的時間與內容（記錄的人或主人） */
+export async function updateFoodRecord(recordId: string, input: { note: string; recordedAt: string }) {
+  const { data, error } = await supabase
+    .from('food_records')
+    .update({ note: input.note.trim().slice(0, 100) || null, recorded_at: input.recordedAt })
+    .eq('id', recordId)
+    .select('id')
+  if (error) return { error }
+  if (!data || data.length === 0) return { error: new Error('只有記錄的人或主人可以修改') }
+  return { error: null }
+}
+
 export async function fetchFoodRecords(dogId: string, limit = 50) {
   return await supabase
     .from('food_records')

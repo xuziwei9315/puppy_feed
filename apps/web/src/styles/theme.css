@@ -423,3 +423,267 @@ body {
 .record-table-head {
   display: none;
 }
+
+/* ---------- 首頁「這 7 天」趨勢 ---------- */
+:root {
+  --chart: #c8641c; /* 已驗證：白底對比 >= 3:1 */
+  --chart-grid: #ece4da;
+}
+.trend-row + .trend-row {
+  margin-top: 14px;
+}
+.trend-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.trend-label {
+  font-weight: 800;
+  font-size: 14px;
+}
+.trend-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  height: 60px;
+  border-bottom: 1px solid var(--chart-grid);
+}
+.trend-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 8px 8px 0 0;
+}
+.trend-col.picked {
+  background: var(--orange-soft);
+}
+.trend-bar {
+  display: block;
+  width: 18px;
+  background: var(--chart);
+  border-radius: 4px 4px 0 0;
+}
+.trend-cap {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.trend-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 6px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.trend-days .picked {
+  color: var(--text);
+  font-weight: 800;
+}
+.trend-detail {
+  margin-top: 10px;
+  text-align: center;
+}
+
+/* ---------- 共用紀錄清單 ---------- */
+.rec-group + .rec-group {
+  margin-top: 6px;
+}
+.rec-day {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  margin: 4px 4px 8px;
+  display: flex;
+  justify-content: space-between;
+}
+.rec-list {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(43, 27, 18, 0.06);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.card .rec-list {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0 -16px -16px;
+}
+.rec-row + .rec-row {
+  border-top: 1px solid var(--border);
+}
+.rec-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.rec-head:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.rec-row.open .rec-head {
+  background: var(--tile);
+}
+.rec-lead {
+  min-width: 52px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rec-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rec-title {
+  font-weight: 700;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.rec-sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rec-trail {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--orange-dark);
+}
+.rec-trail img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  display: block;
+}
+.rec-chevron {
+  color: var(--muted);
+  font-size: 14px;
+  width: 14px;
+  text-align: center;
+}
+.rec-editor {
+  padding: 4px 16px 16px;
+  background: var(--tile);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rec-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.rec-editor .input {
+  background: #fff;
+}
+.rec-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2px;
+}
+.rec-delete {
+  background: none;
+  border: none;
+  color: var(--red);
+  font-weight: 800;
+  font-size: 14px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.rec-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rec-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rec-chip.on {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #fff;
+}
+.rec-empty {
+  padding: 18px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rec-more {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  padding: 12px;
+  color: var(--orange-dark);
+  font-weight: 800;
+  cursor: pointer;
+}
+.rec-photo {
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.rec-photo img {
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
+}
+.vet-new {
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.schedule-form.rec-editor {
+  border-radius: 14px;
+  padding: 14px;
+  margin: 4px 0 8px;
+}
+.rec-chevron {
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.rec-row.open .rec-chevron {
+  transform: rotate(90deg);
+}
+.rec-lead:has(.rec-emoji) {
+  min-width: 24px;
+  font-size: 18px;
+}
+.card:has(> .rec-list) {
+  overflow: hidden;
+}

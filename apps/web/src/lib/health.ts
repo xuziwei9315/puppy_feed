@@ -105,11 +105,11 @@ export async function fetchPottyHistory(dogId: string, limit = 30) {
     .limit(limit)
 }
 
-export async function updatePottyLog(logId: string, poopCondition: PoopCondition) {
-  const { error } = await supabase
-    .from('potty_logs')
-    .update({ poop_condition: poopCondition })
-    .eq('id', logId)
+/** 修改排泄紀錄的時間（與便便狀況） */
+export async function updatePottyLog(logId: string, input: { recordedAt: string; poopCondition?: PoopCondition | null }) {
+  const patch: { recorded_at: string; poop_condition?: PoopCondition | null } = { recorded_at: input.recordedAt }
+  if (input.poopCondition !== undefined) patch.poop_condition = input.poopCondition
+  const { error } = await supabase.from('potty_logs').update(patch).eq('id', logId)
   return { error }
 }
 

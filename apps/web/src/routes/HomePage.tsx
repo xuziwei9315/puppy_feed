@@ -22,6 +22,8 @@ import { checkAndNotifyReminders, fetchUpcomingReminders } from '../lib/notifica
 import { markOnboarding } from '../lib/onboarding'
 import { fetchMonthlyVetCount, fetchWeeklyPottyStats, fetchWeeklyWalkStats } from '../lib/stats'
 import { useFamilyDog } from '../lib/useFamilyDog'
+import { fetchWeeklyTrend, type TrendDay } from '../lib/trends'
+import TrendCard from '../components/TrendCard'
 import {
   createManualWalk,
   deleteWalk,
@@ -51,6 +53,7 @@ export default function HomePage() {
   const [walkStats, setWalkStats] = useState<WeeklyWalkStats | null>(null)
   const [vetCount, setVetCount] = useState(0)
   const [familyWalks, setFamilyWalks] = useState<Pick<Walk, 'id' | 'user_id' | 'started_at'>[]>([])
+  const [trend, setTrend] = useState<TrendDay[] | null>(null)
 
   const [activeWalkId, setActiveWalkId] = useState<string | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
@@ -94,13 +97,15 @@ export default function HomePage() {
 
   const loadExtras = useCallback(
     async (id: string) => {
-      const [r, p, w, v, fw] = await Promise.all([
+      const [r, p, w, v, fw, t] = await Promise.all([
         fetchUpcomingReminders(id, 7),
         fetchWeeklyPottyStats(id),
         fetchWeeklyWalkStats(id),
         fetchMonthlyVetCount(id),
-        fetchFamilyOngoingWalks(id, myUserId)
+        fetchFamilyOngoingWalks(id, myUserId),
+        fetchWeeklyTrend(id)
       ])
+      setTrend(t)
       setReminders(r)
       setPottyStats(p)
       setWalkStats(w)
@@ -308,7 +313,7 @@ export default function HomePage() {
     }
     setShowQuickFeed(false)
     setFeedNote('')
-    await loadFeeds(dog.id)
+    await Promise.all([loadFeeds(dog.id), loadExtras(dog.id)])
     showToast('已記錄餵食')
   }
 
@@ -322,7 +327,7 @@ export default function HomePage() {
       return
     }
     if (data) {
-      await loadFeeds(dog.id)
+      await Promise.all([loadFeeds(dog.id), loadExtras(dog.id)])
       showToast('已上傳並完成食物辨識')
     }
   }
@@ -503,6 +508,7 @@ export default function HomePage() {
         </div>
       ) : null}
 
+      {dog && trend ? <TrendCard days={trend} /> : null}
     </AppShell>
   )
 }

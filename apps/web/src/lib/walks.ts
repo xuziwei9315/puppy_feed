@@ -12,14 +12,18 @@ export async function deleteWalk(walkId: string) {
   return { error: null }
 }
 
-export async function updateWalkNotes(walkId: string, notes: string) {
+/** 修改遛狗的起訖時間與備註（遛狗的人或主人） */
+export async function updateWalk(walkId: string, input: { startedAt: string; endedAt: string; notes: string }) {
+  if (Date.parse(input.endedAt) <= Date.parse(input.startedAt)) {
+    return { error: new Error('結束時間必須晚於開始時間') }
+  }
   const { data, error } = await supabase
     .from('walks')
-    .update({ notes: notes.trim() || null })
+    .update({ started_at: input.startedAt, ended_at: input.endedAt, notes: input.notes.trim() || null })
     .eq('id', walkId)
     .select('id')
   if (error) return { error }
-  if (!data || data.length === 0) return { error: new Error('只有遛狗的人或主人可以修改備註') }
+  if (!data || data.length === 0) return { error: new Error('只有遛狗的人或主人可以修改') }
   return { error: null }
 }
 
