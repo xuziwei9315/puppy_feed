@@ -11,9 +11,23 @@ export function pushConfigured() {
     configured = false
     return false
   }
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT?.trim() || 'mailto:admin@example.com', pub, priv)
+  webpush.setVapidDetails(vapidSubject(), pub, priv)
   configured = true
   return true
+}
+
+/** 推播服務用來聯絡發送者的網址；沒設 VAPID_SUBJECT 時用網站網址（必須是 https: 或 mailto:） */
+function vapidSubject() {
+  const candidates = [
+    process.env.VAPID_SUBJECT,
+    process.env.VITE_APP_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  ]
+  for (const c of candidates) {
+    const v = c?.trim()
+    if (v && /^(https:|mailto:)/.test(v)) return v
+  }
+  return 'mailto:admin@example.com'
 }
 
 export type PushPayload = {

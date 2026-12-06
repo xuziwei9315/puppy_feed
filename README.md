@@ -127,10 +127,11 @@ supabase db push
 根目錄的 `vercel.json` 用 Vercel Services（Beta，Hobby 方案可用）把兩個 app 放進同一個專案、同一個網域：`/api/*` 交給 `apps/api`（Next.js），其他路徑交給 `apps/web`（Vite，SPA fallback 到 `index.html`）。每天 UTC 11:00（台灣 19:00）的推播排程 `/api/cron/reminders` 也寫在這裡。
 
 - 在 Vercel 匯入 repo，Root Directory 保持 `./`，Application Preset 選 **Services**
-- 環境變數整個專案共用：
-  - 前端（會打包進網頁，只放公開的值，類型選 Config）：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`、`VITE_APP_URL`（網站網址）。不用設 `VITE_API_BASE_URL`，正式環境會直接呼叫同網域的 `/api`
-  - 後端（類型選 Secret）：`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`CRON_SECRET`；另外 `NEXT_PUBLIC_APP_URL`、`VAPID_SUBJECT` 填網站網址
-  - 推播金鑰用 `npx web-push generate-vapid-keys` 產生
+- 環境變數整個專案共用，Environments 勾 Production 和 Preview，一共 7 個：
+  - 前端（會打包進網頁，只放公開的值，類型選 Config）：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`、`VITE_APP_URL`（網站網址）。後端也會讀 `VITE_SUPABASE_URL`，不用再設 `SUPABASE_URL`；也不用設 `VITE_API_BASE_URL`，正式環境會直接呼叫同網域的 `/api`
+  - 後端（類型選 Secret）：`SUPABASE_SERVICE_ROLE_KEY`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`CRON_SECRET`
+  - 推播金鑰用 `npx web-push generate-vapid-keys` 產生；`VAPID_SUBJECT` 沒設時會用網站網址
+  - 選填：`OPENAI_API_KEY`（Secret），設定後食物照片改用 OpenAI Vision 辨識
 - Supabase → Authentication → URL Configuration：Site URL 填網站網址，Redirect URLs 加上 `<網站網址>/**`
 - 也可以 `npm run build:web` 後把 `apps/web/dist` 放到任何靜態主機（需設定 SPA fallback），後端另外部署，再用 `VITE_API_BASE_URL` 指過去
 

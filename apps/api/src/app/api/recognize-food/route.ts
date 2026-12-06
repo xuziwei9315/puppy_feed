@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { hasSupabaseAdmin } from '../../../lib/auth'
 import { getSupabaseAdmin } from '../../../lib/supabaseAdmin'
 
 const MAX_BYTES = 5 * 1024 * 1024
@@ -18,8 +19,7 @@ function json(body: unknown, status = 200) {
 
 /** 有設定 Supabase 時，要求帶上登入者的 access token，避免 AI 額度被外人刷爆 */
 async function verifyUser(req: Request): Promise<boolean> {
-  const hasSupabase = !!process.env.SUPABASE_URL?.trim() && !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  if (!hasSupabase) return true // 純本機開發、未接 Supabase 時不擋
+  if (!hasSupabaseAdmin()) return true // 純本機開發、未接 Supabase 時不擋
 
   const auth = req.headers.get('authorization') ?? ''
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : ''

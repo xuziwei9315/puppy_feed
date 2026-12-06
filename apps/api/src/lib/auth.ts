@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
-import { getSupabaseAdmin } from './supabaseAdmin'
+import { getSupabaseAdmin, supabaseUrl } from './supabaseAdmin'
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,7 +14,7 @@ export function accountToEmail(account: string) {
 }
 
 export function hasSupabaseAdmin() {
-  return !!process.env.SUPABASE_URL?.trim() && !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+  return !!supabaseUrl() && !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
 }
 
 /** 從 Authorization: Bearer <access token> 取得登入者 */
