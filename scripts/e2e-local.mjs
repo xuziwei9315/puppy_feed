@@ -16,8 +16,9 @@ const readEnv = (p) =>
       .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()])
   )
 const apiEnv = readEnv('apps/api/.env')
-const URL_ = apiEnv.SUPABASE_URL
-const ANON = apiEnv.SUPABASE_ANON_KEY
+const webEnv = readEnv('apps/web/.env')
+const URL_ = apiEnv.SUPABASE_URL || webEnv.VITE_SUPABASE_URL
+const ANON = webEnv.VITE_SUPABASE_ANON_KEY || apiEnv.SUPABASE_ANON_KEY
 const API = process.env.API_BASE ?? 'http://localhost:3001'
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)/.test(URL_)) {
   console.error('只允許對本機 Supabase 執行')
