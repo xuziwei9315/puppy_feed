@@ -18,11 +18,12 @@
 </p>
 
 <p align="center">
+  <a href="https://doggo-life-app.vercel.app"><b>線上試用</b></a> ·
   <a href="#畫面">畫面</a> ·
   <a href="#功能">功能</a> ·
   <a href="#本機開發推薦本機-supabase">本機開發</a> ·
   <a href="#部署到正式環境">部署</a> ·
-  <a href="https://puppy-feed-api.vercel.app/api/health">後端 API 狀態</a>
+  <a href="https://doggo-life-app.vercel.app/api/health">後端 API 狀態</a>
 </p>
 
 **一個家庭共養一隻狗**：第一位家人建立狗狗，其他家人用邀請碼加入，所有紀錄全家共享，每筆都看得到是誰記的。
