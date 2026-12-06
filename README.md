@@ -122,18 +122,17 @@ supabase migration repair --status reverted 20260703132512 20260711054946
 supabase db push
 ```
 
-### 2. 後端 `apps/api`（Vercel）
+### 2. 前端 + 後端：一個 Vercel 專案
 
-- Root Directory 設為 `apps/api`，環境變數照 `apps/api/.env.example`
-- 推播：`npx web-push generate-vapid-keys` 產生 `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`，再設定 `CRON_SECRET`
-- `apps/api/vercel.json` 已設定每天 UTC 11:00（台灣 19:00）執行 `/api/cron/reminders`
+根目錄的 `vercel.json` 用 Vercel Services（Beta，Hobby 方案可用）把兩個 app 放進同一個專案、同一個網域：`/api/*` 交給 `apps/api`（Next.js），其他路徑交給 `apps/web`（Vite，SPA fallback 到 `index.html`）。每天 UTC 11:00（台灣 19:00）的推播排程 `/api/cron/reminders` 也寫在這裡。
 
-### 3. 前端 `apps/web`（Vercel）
-
-- 在 Vercel 用同一個 repo 新增第二個專案，Root Directory 設為 `apps/web`，Framework 選 Vite（`apps/web/vercel.json` 已設定 SPA fallback 到 `index.html`）
-- 環境變數照 `apps/web/.env.example`：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`、`VITE_API_BASE_URL`（後端網址）、`VITE_APP_URL`（前端網址）
-- 後端的 `NEXT_PUBLIC_APP_URL` 改成前端網址；Supabase → Authentication → URL Configuration 的 Site URL 與 Redirect URLs 加入前端網址
-- 也可以 `npm run build:web` 後把 `apps/web/dist` 放到任何靜態主機（需設定 SPA fallback）
+- 在 Vercel 匯入 repo，Root Directory 保持 `./`，Application Preset 選 **Services**
+- 環境變數整個專案共用：
+  - 前端（會打包進網頁，只放公開的值，類型選 Config）：`VITE_SUPABASE_URL`、`VITE_SUPABASE_ANON_KEY`、`VITE_APP_URL`（網站網址）。不用設 `VITE_API_BASE_URL`，正式環境會直接呼叫同網域的 `/api`
+  - 後端（類型選 Secret）：`SUPABASE_URL`、`SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`CRON_SECRET`；另外 `NEXT_PUBLIC_APP_URL`、`VAPID_SUBJECT` 填網站網址
+  - 推播金鑰用 `npx web-push generate-vapid-keys` 產生
+- Supabase → Authentication → URL Configuration：Site URL 填網站網址，Redirect URLs 加上 `<網站網址>/**`
+- 也可以 `npm run build:web` 後把 `apps/web/dist` 放到任何靜態主機（需設定 SPA fallback），後端另外部署，再用 `VITE_API_BASE_URL` 指過去
 
 ## 資料庫重點
 
